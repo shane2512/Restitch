@@ -204,7 +204,10 @@ export async function startInstruction(room, payer) {
 
 export function observeRoom(id, rpc, handle, fail) {
   let ticket = 0;
-  const update = async account => {
+  let newestSlot = -1;
+  const update = async (account, context) => {
+    if (context.slot < newestSlot) return;
+    newestSlot = context.slot;
     const current = ++ticket;
     try {
       const room = await roomData(id, account);
@@ -219,8 +222,8 @@ export function observeRoom(id, rpc, handle, fail) {
   const timer = setInterval(refresh, 2000);
   function refresh() {
     const current = ticket;
-    rpc.getAccountInfo(key(id)).then(account => {
-      if (current === ticket) return update(account);
+    rpc.getAccountInfoAndContext(key(id)).then(({ value, context }) => {
+      if (current === ticket) return update(value, context);
     }).catch(fail);
   }
   refresh();

@@ -39,7 +39,7 @@ export function results(id, { page, perform, report, status, preview, navigate }
       panel.innerHTML = `${ready ? `<ul class="roles">${canonical.players.map((owner, slot) => {
         const mint = edition(id, slot).toBase58();
         return `<li><strong>#0${slot + 1}/02</strong><br>
-          ${canonical.claimed[slot] ? (balances[slot] === 1n ? 'Claimed · ownership verified' : 'Claimed · original wallet no longer holds it') : 'Available to its seat'}<br>
+          ${canonical.claimed[slot] ? (balances[slot] === 1n ? 'Claimed · ownership verified' : 'Claimed · seat wallet balance is zero') : 'Available to its seat'}<br>
           <a href="${explorer('address', mint)}">Mint</a> · <a href="${explorer('address', owner)}">Seat wallet</a></li>`;
       }).join('')}</ul>` : ''}
       ${!wallet() && complete ? '<button id="connect-result">Connect Phantom</button>' : ''}
