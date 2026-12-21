@@ -109,3 +109,7 @@ Chrome headless opened the deployed landing, used Practice, and loaded confirmed
 ### Solflare wallet integration
 
 The wallet selector supports Phantom and Solflare injected providers, retains the selected wallet across reloads, and offers each wallet's mobile-browser link. The chosen provider signs transactions through the existing reconciliation path. Local checks passed with 3 JavaScript tests and 4 Playwright tests, including a simulated Solflare provider and reload. The real Solflare mobile signing flow remains pending a physical-device test.
+
+### Game move preview
+
+The game now renders the selected player's unsent pose immediately while retaining the partner's latest accepted axis. The text identifies it as a preview and directs the player to send and sign. The accepted pose remains separately displayed. Four JavaScript tests, four existing browser tests and the production build passed.

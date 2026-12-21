@@ -1,4 +1,4 @@
-import { board, paint, step, bindKeys, moveButtons, rotateButtons } from './puzzle.js';
+import { board, paint, step, previewPose, bindKeys, moveButtons, rotateButtons } from './puzzle.js';
 import { connect, er, observeRoom, walletProvider, playAction, readErTime, readRoom, wallet } from './chain.js';
 
 export function game(id, { page, perform, report, status, navigate }) {
@@ -38,12 +38,17 @@ export function game(id, { page, perform, report, status, navigate }) {
     element('partner').textContent = seat < 0 ? '' : room.moved[1 - seat] ? 'Partner move received.' : 'Waiting for your partner to move.';
     element('connect').hidden = !!wallet();
     paint(room);
+    if (draft) {
+      const preview = previewPose(room, draft, seat);
+      page.querySelector('.fragment').style.transform =
+        `translate(${preview.x * 1.35}%, ${preview.y * 1.35}%) rotate(${preview.angle}deg)`;
+    }
     const ticks = room.hold === null || time == null ? 0 : Math.max(0, time - room.hold);
     element('hold-progress').value = Math.min(ticks, 3);
     element('hold').textContent = room.hold === null ? 'Hold inactive. Both players must move and align the seam.' :
       ticks >= 3 ? 'Hold verified. Confirm the restoration.' : 'Alignment accepted. Keep the seam in place.';
     const changed = draft && (seat === 0 ? draft.x !== room.x || draft.y !== room.y : draft.angle !== room.angle);
-    element('draft').textContent = changed ? (seat === 0 ? `Draft position ${draft.x}, ${draft.y}` : `Draft angle ${draft.angle}°`) : '';
+    element('draft').textContent = changed ? (seat === 0 ? `Preview position ${draft.x}, ${draft.y}. Press Send move and approve in your wallet.` : `Preview angle ${draft.angle}°. Press Send move and approve in your wallet.`) : '';
     element('send').hidden = !changed || !connected;
     element('finish').hidden = seat < 0 || !connected || room.hold === null || ticks < 3;
   }

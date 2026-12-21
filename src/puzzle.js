@@ -1,5 +1,10 @@
 export const initialPose = { x: 6, y: -4, angle: 330 };
 
+export function previewPose(room, draft, seat) {
+  if (!draft) return room;
+  return seat === 0 ? { ...room, x: draft.x, y: draft.y } : { ...room, angle: draft.angle };
+}
+
 export function aligned({ x, y, angle }) {
   return Math.abs(x) <= 1 && Math.abs(y) <= 1 && (angle <= 3 || angle >= 357);
 }
