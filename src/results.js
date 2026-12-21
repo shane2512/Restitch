@@ -1,15 +1,17 @@
 import {
-  base, claimEdition, connect, edition, er, ownerBalance, phantom, readRoom, settleRoom, wallet,
+  base, claimEdition, connect, createRoom, edition, er, ownerBalance, phantom, readRoom, settleRoom, wallet,
 } from './chain.js';
 
 const explorer = (kind, value) => `https://explorer.solana.com/${kind}/${value}?cluster=devnet`;
 
-export function results(id, { page, perform, report, status, preview }) {
+export function results(id, { page, perform, report, status, preview, navigate }) {
   page.innerHTML = `<h1>Restoration results</h1><div class="workbench">${preview}<section>
     <h2 id="stage">Checking Solana</h2><p>Restored → Settling → Ready</p>
     <p><a href="${explorer('address', id)}">Room on Solana Explorer</a></p>
     <div id="results"></div>${status}<div class="actions"><a href="/room/${id}/play">Back to game</a>
-    <a class="button" href="/">Play again</a></div></section></div>`;
+    <button id="again">Play again</button></div></section></div>`;
+  page.querySelector('#again').onclick = event =>
+    perform(event.currentTarget, 'Waiting for a new room…', async () => navigate('/room/' + await createRoom()));
   const panel = page.querySelector('#results');
   const stage = page.querySelector('#stage');
   let rendered, refreshing = false;

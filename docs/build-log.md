@@ -15,4 +15,45 @@ Pinned program stack follows [MagicBlock's Anchor counter at 788f335](https://gi
 
 Measure the hold using the program's ER Clock. Use three integer timestamp ticks, because two ticks across whole-second boundaries can represent less than two elapsed seconds. RPC observations prove the sysvar is readable. A live interrupted and uninterrupted hold must still validate execution and wall-clock behavior.
 
+The SDK's Magic program and context addresses were checked with `getMultipleAccountsInfo`. Both were absent on base devnet. On US ER the program was executable under the native loader, and its context had 5,242,880 bytes and was Magic-owned. The program uses those runtime properties to gate ER writes and reject ER claims.
+
 Use PDA-bound fixed-supply, zero-decimal SPL mints and program custody ATAs. Use [Metaplex metadata](https://solana.com/developers/docs/tokens/metaplex) and a [checked token transfer CPI](https://solana.com/developers/cookbook/games/interact-with-tokens). Provision during Create, revoke mint authority, and update the per-seat claim flag in the same instruction as the custody transfer. Phantom desktop and the [Phantom in-app browser](https://docs.phantom.com/solana/integrating-phantom) are the chosen signing surfaces. Real device and custom ER submission testing remain open.
+
+## Phases 1–4
+
+Each row lists the local feature increments and the current exit status. The existing specs were left intact.
+
+| Phase | Commits | Exit check |
+| --- | --- | --- |
+| 1 | `a5e7b22`, `99f290b`, `c6c8a6b` | Browser route and deep-link recovery pass. Live join, ready, duplicate seat and third wallet require devnet deployment. |
+| 2 | `c7c7600`, `a370717`, `f07f393`, `0241935` | Host rule tests pass. Live two-client propagation, reconnect and wall-clock timing remain open. |
+| 3 | `305978c`, `6693fda`, `0c61614` | Host claim rules and transaction envelope pass. Proof script reached its executable check and stopped. No on-chain claim, mint or settlement receipt recorded. |
+| 4 | `4e2fa80`, `41ef1bc`, and the release-guide commit containing this entry | Production bundle and browser smoke pass. Public HTTPS, separate networks and actual mobile Phantom are open. |
+
+| Requirement | Evidence | Status |
+| --- | --- | --- |
+| R1 | `PLAYWRIGHT_CHANNEL=msedge npx playwright test` using two isolated contexts, one iPhone 13 viewport. Landing, invalid invite, lobby and refresh. | Local pass. Public invite/join/ready blocked. |
+| R2 | `cargo test --locked --lib` rejects third wallet, wrong role, out-of-range and stale moves in host rules. | Local pass. Direct transactions and two-client propagation blocked. |
+| R3 | Host tests exercise both-role participation, premature finalize, interrupted hold, restart and terminal completion. Three read-only devnet ER Clock samples above. | Local/read-only pass. Timed transaction proof blocked. |
+| R4 | Separate Game and Results routes with Results failing closed without program configuration. Devnet proof covers ER finalization, scheduled commit receipt and confirmed base ownership. | UI pass. Settlement and retry on chain blocked. |
+| R5 | `npm test` tests single-transaction room/mint provisioning size and claim account order. Rust tests check per-seat eligibility and independent flags. Devnet script tests early, wrong-wallet and duplicate claims, supply, ownership and transfer. | Local pass. Actual custody transfer, claim concurrency and edition metadata blocked. |
+| R6 | Playwright validates tap and keyboard interaction, alignment, reset, deep-link refresh and loaded Practice operating offline. Signing flow tracks outstanding signatures by wallet and checks base genesis before sending. | Local pass. Wallet rejection/change, RPC recovery and signing timeouts need live verification. |
+| R7 | `npm run build` passed, including a build with a test HTTPS origin that generated the artwork manifest. `node scripts/devnet-proof.mjs --devnet-only` with the reserved address reached the undeployed-program assertion before inspecting keys. | Build passes. Program deployment, browser-to-devnet proof and public smoke blocked. |
+
+Local reproduction commands ran 3 JS tests, 3 Rust tests and 3 Playwright tests. One browser run exposed a Buffer initialization error in the SDK import. The entry now initializes Buffer before loading the app, and the rerun passed.
+
+The Agave 3.1.9 Windows CLI ran from the local release archive. Its default platform-tools install reported Windows error 1314 while setting up a link. See the SBF result below. The reference pins require the upstream Anchor 1.0.2 transitive lock family. A fresh dependency resolution selected newer macros incompatible with Anchor 1.0.2. `Cargo.lock` preserves the compatible family.
+
+Production dependencies use MagicBlock's published web3.js integration. `npm audit --omit=dev` reports advisories in its transitive tree, including TEE components unused by Restitch, and the web3.js 1.x tree. Review these at the release gate. The Vite bundle also emits a size warning for the SDK-containing chunk.
+
+### Resume checkpoint
+
+The reserved program address is `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`. Three disposable local devnet keypairs are under `%LOCALAPPDATA%/Restitch`. Fund A for deployment, the rooms and its own proof fees. B and C cover their proof fees. Use public addresses only.
+
+| Wallet | Address |
+| --- | --- |
+| A | `B5KBUBtZuHdTUJmhRmAi9fa533A785LKauGFPSWafRH9` |
+| B | `6gbNWHvaPL8uQtCngZvYH3xmZmpUx6S3j4kQG8bUQt1W` |
+| C | `8JemyKx4c7obhVLJ2Vkut5GJKAiMMQ6Y1CUd98n5raaA` |
+
+Once the user approves the devnet deployment, provides the final HTTPS origin, and funds the dedicated wallets at the official faucet, resume with the README deployment steps, then execute the Phase 0 live proof before public hosting. Public hosting remains a separate approval. Record transaction signatures and an actual two-device smoke before marking the release complete.
