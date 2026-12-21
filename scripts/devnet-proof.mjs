@@ -4,12 +4,27 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Keypair, SystemProgram, Transaction, sendAndConfirmTransaction } from '@solana/web3.js';
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getMint } from '@solana/spl-token';
-import { GetCommitmentSignature } from '@magicblock-labs/ephemeral-rollups-sdk';
+import { GetCommitmentSignature, MAGIC_PROGRAM_ID, MAGIC_CONTEXT_ID } from '@magicblock-labs/ephemeral-rollups-sdk';
 import {
   base, er, program, DEVNET_GENESIS, pda, createInstructions, readRoom, lobbyInstruction,
   startInstruction, playInstruction, claimInstruction, settleInstruction, edition, associated,
   ownerBalance, readErTime,
 } from '../src/chain.js';
+
+if (process.argv.includes('--check-rpc')) {
+  assert.equal(await base.getGenesisHash(), DEVNET_GENESIS);
+  const [baseProgram, baseContext] = await base.getMultipleAccountsInfo([MAGIC_PROGRAM_ID, MAGIC_CONTEXT_ID]);
+  const [erProgram, erContext] = await er.getMultipleAccountsInfo([MAGIC_PROGRAM_ID, MAGIC_CONTEXT_ID]);
+  assert.deepEqual([baseProgram, baseContext], [null, null]);
+  assert.equal(erProgram?.executable, true);
+  assert.ok(erContext?.owner.equals(MAGIC_PROGRAM_ID));
+  const first = await readErTime();
+  await delay(2300);
+  const second = await readErTime();
+  assert.ok(first > 0 && second > first);
+  console.log({ base: await base.getVersion(), er: await er.getVersion(), clock: [first, second] });
+  process.exit(0);
+}
 
 assert.ok(process.argv.includes('--devnet-only'), 'Pass --devnet-only to spend test SOL on the proof.');
 assert.ok(program, 'Set VITE_PROGRAM_ID to the deployed Restitch devnet program.');

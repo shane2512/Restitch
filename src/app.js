@@ -46,7 +46,6 @@ function landing() {
     <li>Each player readies up and uses one control.</li><li>After settlement, each wallet can claim its own devnet edition.</li></ol>
     <ul class="roles"><li><strong>Move</strong><br>Slide the fragment into place.</li><li><strong>Rotate</strong><br>Turn the fragment to match the seam.</li></ul></section>`;
   on('#create', event => perform(event.currentTarget, 'Waiting for room creation…', async () => {
-    if (!program) throw new Error('Live play is awaiting its devnet deployment. You can try Practice now.');
     navigate('/room/' + await createRoom());
   }));
   page.querySelector('form').addEventListener('submit', event => {

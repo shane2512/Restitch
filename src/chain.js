@@ -1,5 +1,5 @@
 import { Buffer } from 'buffer';
-import { ComputeBudgetProgram, Connection, PublicKey, SYSVAR_RENT_PUBKEY, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
+import { ComputeBudgetProgram, Connection, PublicKey, SendTransactionError, SYSVAR_RENT_PUBKEY, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import bs58 from 'bs58';
 
 // Protocol constants from MagicBlock's web3.js SDK 0.14.3, checked by the transaction tests.
@@ -104,7 +104,21 @@ export async function send(rpc, payer, instructions) {
   // Read the locally signed signature before submission so timeouts can be reconciled after a reload.
   const encoded = bs58.encode(signed.signatures[0].signature);
   localStorage.setItem(pendingKey(payer), JSON.stringify({ signature: encoded, endpoint: rpc.rpcEndpoint, lastValidBlockHeight: latest.lastValidBlockHeight }));
-  await rpc.sendRawTransaction(signed.serialize());
+  try {
+    await rpc.sendRawTransaction(signed.serialize());
+  } catch (error) {
+    if (error instanceof SendTransactionError && error.logs?.some(line => line.includes('failed:'))) {
+      localStorage.removeItem(pendingKey(payer));
+      const detail = error.logs.map(line => line.match(/Error Message: (.+)/)?.[1]).find(Boolean);
+      if (detail) throw new Error(detail);
+      if (error.logs.some(line => /insufficient (lamports|funds)/i.test(line))) {
+        throw new Error('Insufficient devnet SOL. Fund your wallet and retry.');
+      }
+    } else {
+      throw new Error('Submission could not be verified. Refresh the room before retrying.');
+    }
+    throw new Error('The network rejected this transaction. Review the room and retry.');
+  }
   const confirmation = await rpc.confirmTransaction({ signature: encoded, ...latest }, 'confirmed');
   localStorage.removeItem(pendingKey(payer));
   if (confirmation.value.err) throw new Error('The transaction failed. Check the room status before retrying.');
@@ -112,6 +126,7 @@ export async function send(rpc, payer, instructions) {
 }
 
 export async function createRoom() {
+  if (!program) throw new Error('Live play is awaiting its devnet deployment. You can try Practice now.');
   const payer = await connect();
   const storageKey = 'restitch-create:' + payer.toBase58();
   const previous = localStorage.getItem(storageKey);

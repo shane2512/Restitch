@@ -21,14 +21,14 @@ Use PDA-bound fixed-supply, zero-decimal SPL mints and program custody ATAs. Use
 
 ## Phases 1–4
 
-Each row lists the local feature increments and the current exit status. The existing specs were left intact.
+Each row lists the local feature increments and the current exit status. The existing specs were left intact. Replay the Phase 0 read-only checks with `node scripts/devnet-proof.mjs --check-rpc`.
 
 | Phase | Commits | Exit check |
 | --- | --- | --- |
 | 1 | `a5e7b22`, `99f290b`, `c6c8a6b` | Browser route and deep-link recovery pass. Live join, ready, duplicate seat and third wallet require devnet deployment. |
 | 2 | `c7c7600`, `a370717`, `f07f393`, `0241935` | Host rule tests pass. Live two-client propagation, reconnect and wall-clock timing remain open. |
 | 3 | `305978c`, `6693fda`, `0c61614` | Host claim rules and transaction envelope pass. Proof script reached its executable check and stopped. No on-chain claim, mint or settlement receipt recorded. |
-| 4 | `4e2fa80`, `41ef1bc`, and the release-guide commit containing this entry | Production bundle and browser smoke pass. Public HTTPS, separate networks and actual mobile Phantom are open. |
+| 4 | `4e2fa80`, `41ef1bc`, `fac295c`, `952eec5`, plus final verification fixes | Production bundle and browser smoke pass. Public HTTPS, separate networks and actual mobile Phantom are open. |
 
 | Requirement | Evidence | Status |
 | --- | --- | --- |
