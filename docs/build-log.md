@@ -28,7 +28,7 @@ Each row lists the local feature increments and the current exit status. The exi
 | 1 | `a5e7b22`, `99f290b`, `c6c8a6b` | Browser route and deep-link recovery pass. Live join, ready, duplicate seat and third wallet require devnet deployment. |
 | 2 | `c7c7600`, `a370717`, `f07f393`, `0241935` | Host rule tests pass. Live two-client propagation, reconnect and wall-clock timing remain open. |
 | 3 | `305978c`, `6693fda`, `0c61614` | Host claim rules and transaction envelope pass. Proof script reached its executable check and stopped. No on-chain claim, mint or settlement receipt recorded. |
-| 4 | `4e2fa80`, `41ef1bc`, `fac295c`, `952eec5`, plus final verification fixes | Production bundle and browser smoke pass. Public HTTPS, separate networks and actual mobile Phantom are open. |
+| 4 | `4e2fa80`, `41ef1bc`, `fac295c`, `952eec5`, `2a9a9f1`, `8c05281`, `984f482` and this checkpoint | Production bundle and browser smoke pass. Public HTTPS, separate networks and actual mobile Phantom are open. |
 
 | Requirement | Evidence | Status |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Each row lists the local feature increments and the current exit status. The exi
 
 Local reproduction commands ran 3 JS tests, 3 Rust tests and 3 Playwright tests. One browser run exposed a Buffer initialization error in the SDK import. The entry now initializes Buffer before loading the app, and the rerun passed.
 
-The Agave 3.1.9 Windows CLI ran from the local release archive. Its default platform-tools install reported Windows error 1314 while setting up a link. See the SBF result below. The reference pins require the upstream Anchor 1.0.2 transitive lock family. A fresh dependency resolution selected newer macros incompatible with Anchor 1.0.2. `Cargo.lock` preserves the compatible family.
+The Agave 3.1.9 Windows CLI ran from the local release archive. Its default platform-tools install reported Windows error 1314. Downloading and unpacking the official v1.52 Windows package into a directory junction allowed `cargo build-sbf --skip-tools-install --arch v0 -- --locked` to start Rust compilation. It then failed with `linker link.exe not found`. Bundled LLD confirmed the Windows SDK import libraries and MSVC CRT are missing. SBF exit remains blocked before an ELF was produced. Native-host Rust tests use the installed GNU toolchain and pass. The reference pins require the upstream Anchor 1.0.2 transitive lock family. A fresh dependency resolution selected newer macros incompatible with Anchor 1.0.2. `Cargo.lock` preserves the compatible family.
 
 The browser uses the verified MagicBlock IDs and PDA seed bytes. The official SDK remains in the reproducible proof and verifies the browser protocol constants in the transaction tests. This dropped the browser app chunk from 724 kB to 270 kB and removed the runtime high-severity findings from unused SDK dependencies. `npm audit --omit=dev` reports four moderate advisories in the remaining web3.js 1.x tree. Review those at the release gate. The mobile link follows the dedicated Browse reference. [Phantom Browse](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) · [Custom RPC submission](https://docs.phantom.com/solana/sending-a-transaction)
 
@@ -56,4 +56,4 @@ The reserved program address is `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`. 
 | B | `6gbNWHvaPL8uQtCngZvYH3xmZmpUx6S3j4kQG8bUQt1W` |
 | C | `8JemyKx4c7obhVLJ2Vkut5GJKAiMMQ6Y1CUd98n5raaA` |
 
-Once the user approves the devnet deployment, provides the final HTTPS origin, and funds the dedicated wallets at the official faucet, resume with the README deployment steps, then execute the Phase 0 live proof before public hosting. Public hosting remains a separate approval. Record transaction signatures and an actual two-device smoke before marking the release complete.
+All three balances were 0 SOL on devnet at the checkpoint. Resume from the SBF build using the Microsoft C++ Build Tools with the Windows SDK, or a Linux Agave build environment. After measuring the ELF rent, fund the dedicated wallets using the official faucet. Select the final HTTPS origin before compiling immutable metadata. After explicit devnet deploy approval, execute the live proof before public hosting. Public hosting remains a separate approval. Record transaction signatures and an actual two-device smoke before marking the release complete.
