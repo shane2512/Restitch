@@ -5,6 +5,7 @@ export function game(id, { page, perform, report, status, navigate }) {
   page.innerHTML = `<h1>Restore the seam</h1><div class="workbench">${board}<section>
     <h2 id="role">Waiting for shared state</h2>
     <p id="partner"></p><p data-pose></p><p id="hold" role="status"></p>
+    <progress id="hold-progress" aria-label="Alignment hold" max="3" value="0"></progress>
     <p id="draft"></p><div id="game-controls" class="controls"></div>
     <p>Use the arrow keys or the buttons, then sign the move in Phantom.</p>
     <div class="actions"><button id="connect">Connect Phantom</button><button id="send" class="primary" hidden>Send move</button>
@@ -38,6 +39,7 @@ export function game(id, { page, perform, report, status, navigate }) {
     element('connect').hidden = !!wallet();
     paint(room);
     const ticks = room.hold === null || time == null ? 0 : Math.max(0, time - room.hold);
+    element('hold-progress').value = Math.min(ticks, 3);
     element('hold').textContent = room.hold === null ? 'Hold inactive. Both players must move and align the seam.' :
       ticks >= 3 ? 'Hold verified. Confirm the restoration.' : 'Alignment accepted. Keep the seam in place.';
     const changed = draft && (seat === 0 ? draft.x !== room.x || draft.y !== room.y : draft.angle !== room.angle);

@@ -9,6 +9,7 @@
   --rule: #aeb8a8;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 header, main, footer { width: min(1120px, 100% - 3rem); margin-inline: auto; }
 header, footer { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem 0; }
@@ -44,6 +45,7 @@ input { min-width: 0; flex: 1; color: var(--ink); }
 .board .guide-piece { clip-path: var(--cut); opacity: .27; }
 .board .fragment { clip-path: var(--cut); transform-origin: 65% 50%; }
 .board .seam { background: #ffdf9a; clip-path: polygon(50% 0, 52% 19%, 48% 34%, 55% 54%, 47% 78%, 50% 100%, 49.6% 100%, 46.6% 78%, 54.6% 54%, 47.6% 34%, 51.6% 19%, 49.6% 0); }
+progress { width: min(100%, 18rem); accent-color: var(--accent); }
 code { overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   header, main, footer { width: calc(100% - 2rem); }
