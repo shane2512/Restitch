@@ -76,10 +76,12 @@ async function lobby(id) {
     await navigator.clipboard.writeText(location.href);
     report('Invite copied.');
   }));
-  let rendered = '';
+  let rendered = '', reconnecting = false;
   async function refresh() {
     try {
       const room = await readRoom(id);
+      if (reconnecting && !busy) report('Connection restored.');
+      reconnecting = false;
       const currentWallet = wallet();
       const fingerprint = JSON.stringify([room, currentWallet]);
       if (fingerprint === rendered) return;
@@ -109,6 +111,7 @@ async function lobby(id) {
         await refresh();
       }));
     } catch (error) {
+      reconnecting = true;
       if (!busy) report(error.message);
     }
   }

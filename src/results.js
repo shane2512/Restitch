@@ -14,7 +14,7 @@ export function results(id, { page, perform, report, status, preview, navigate }
     perform(event.currentTarget, 'Waiting for a new room…', async () => navigate('/room/' + await createRoom()));
   const panel = page.querySelector('#results');
   const stage = page.querySelector('#stage');
-  let rendered, refreshing = false;
+  let rendered, refreshing = false, reconnecting = false;
   async function refresh() {
     if (refreshing) return;
     refreshing = true;
@@ -26,6 +26,8 @@ export function results(id, { page, perform, report, status, preview, navigate }
       const seat = canonical?.players.indexOf(wallet()) ?? -1;
       const balances = ready ? await Promise.all(canonical.players.map(async (owner, slot) =>
         canonical.claimed[slot] ? await ownerBalance(owner, edition(id, slot)) : null)) : [];
+      if (reconnecting) report('Connection restored.');
+      reconnecting = false;
       const name = ready ? 'Ready on Solana' : complete ? 'Restored · settlement pending' :
         canonical?.canonical && canonical.stage === 0 ? 'Room is still in the lobby' : 'Restoration incomplete';
       stage.textContent = name;
@@ -71,6 +73,7 @@ export function results(id, { page, perform, report, status, preview, navigate }
           await refresh();
         }));
     } catch (error) {
+      reconnecting = true;
       rendered = null;
       panel.replaceChildren();
       stage.textContent = 'Chain state unavailable';

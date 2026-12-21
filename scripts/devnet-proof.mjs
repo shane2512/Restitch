@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Keypair, SystemProgram, Transaction, sendAndConfirmTransaction } from '@solana/web3.js';
+import { ComputeBudgetProgram, Keypair, Transaction, sendAndConfirmTransaction } from '@solana/web3.js';
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getMint } from '@solana/spl-token';
 import { GetCommitmentSignature, MAGIC_PROGRAM_ID, MAGIC_CONTEXT_ID } from '@magicblock-labs/ephemeral-rollups-sdk';
 import {
@@ -45,7 +45,11 @@ async function submit(rpc, payer, instructions) {
   const tx = new Transaction().add(...instructions);
   return sendAndConfirmTransaction(rpc, tx, [payer], { commitment: 'confirmed' });
 }
-async function action(rpc, payer, ix) { return submit(rpc, payer, [await ix]); }
+let sequence = 0;
+async function action(rpc, payer, ix) {
+  const budget = ComputeBudgetProgram.setComputeUnitLimit({ units: 260000 + sequence++ });
+  return submit(rpc, payer, [budget, await ix]);
+}
 async function reject(label, promise, error) {
   await assert.rejects(promise, failure => {
     const evidence = [failure.message, ...(failure.logs || [])].join(' ');
@@ -122,11 +126,7 @@ const baseCommit = await GetCommitmentSignature(commit, er);
 assert.match(baseCommit, /^[1-9A-HJ-NP-Za-km-z]{64,88}$/);
 console.log('Base settlement', baseCommit);
 await reject('wrong wallet claim', claim(c, 0), /WrongWallet|0x1773/);
-const [one, duplicate] = await Promise.allSettled([
-  claim(a, 0),
-  submit(base, a, [SystemProgram.transfer({ fromPubkey: a.publicKey, toPubkey: a.publicKey, lamports: 0 }),
-    await claimInstruction(id, a.publicKey, 0)]),
-]);
+const [one, duplicate] = await Promise.allSettled([claim(a, 0), claim(a, 0)]);
 assert.equal([one, duplicate].filter(result => result.status === 'fulfilled').length, 1);
 const second = await claim(b, 1);
 console.log('Claims', one.value ?? duplicate.value, second);
