@@ -9,6 +9,7 @@ path = "program/lib.rs"
 
 [features]
 default = []
+cpi = ["no-entrypoint"]
 no-entrypoint = []
 no-idl = []
 no-log-ix-name = []

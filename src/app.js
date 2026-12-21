@@ -1,6 +1,7 @@
 import './design.css';
+import { game } from './game.js';
 import { board, paint, initialPose, step, bindKeys, moveButtons, rotateButtons } from './puzzle.js';
-import { address, inviteRoom, createRoom, lobbyAction, readRoom, wallet, connect, program, phantom, mobileLink } from './chain.js';
+import { address, inviteRoom, createRoom, lobbyAction, readRoom, wallet, connect, program, phantom, mobileLink, startRoom } from './chain.js';
 
 const root = document.querySelector('#app');
 root.innerHTML = `<header><a class="wordmark" href="/">Restitch</a><a href="/practice">Practice</a></header>
@@ -95,8 +96,13 @@ async function lobby(id) {
         ${room.players.map((player, i) => `<li><strong>${i ? 'Rotate' : 'Move'}</strong><br>${player || 'Open seat'}<br>${room.ready[i] ? 'Ready' : 'Waiting'}</li>`).join('')}
         </ul>${!currentWallet ? '<button id="connect" class="primary">Connect Phantom</button>' :
         seat < 0 ? (room.players[1] ? '<p>This room is full. <a href="/">Create another room</a>.</p>' : '<button id="join" class="primary">Join as Rotate</button>') :
+        room.ready.every(Boolean) ? '<button id="start" class="primary">Start restoration</button>' :
         room.ready[seat] ? '<p>Ready. Waiting for both seats to start.</p>' : '<button id="ready" class="primary">Ready</button>'}`;
       on('#connect', event => perform(event.currentTarget, 'Connecting…', async () => { await connect(); report('Wallet connected.'); await refresh(); }));
+      on('#start', event => perform(event.currentTarget, 'Delegating the room…', async () => {
+        await startRoom(room);
+        await refresh();
+      }));
       for (const action of ['join', 'ready']) on('#' + action, event => perform(event.currentTarget, 'Waiting for confirmation…', async () => {
         await lobbyAction(action, id);
         report('Confirmed.');
@@ -116,4 +122,5 @@ const route = location.pathname.match(/^\/room\/([^/]+)(?:\/(play|result))?\/?$/
 if (location.pathname === '/') landing();
 else if (location.pathname === '/practice') practice();
 else if (route && address(route[1]) && !route[2]) void lobby(route[1]);
+else if (route && address(route[1]) && route[2] === 'play') game(route[1], { page, perform, report, status, navigate });
 else page.innerHTML = '<h1>Page unavailable</h1><p><a href="/">Back to Restitch</a></p>';
