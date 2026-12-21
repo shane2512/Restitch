@@ -1,6 +1,9 @@
 use anchor_lang::prelude::*;
-use ephemeral_rollups_sdk::anchor::{delegate, ephemeral};
+use ephemeral_rollups_sdk::anchor::{commit, delegate, ephemeral};
 use ephemeral_rollups_sdk::cpi::DelegateConfig;
+use ephemeral_rollups_sdk::ephem::MagicIntentBundleBuilder;
+mod editions;
+use editions::*;
 
 const VALIDATOR: Pubkey = pubkey!("MUS3hc9TCw4cGC12vHNoYcCGzJG1txjgQLZWVoeNHNd");
 
@@ -24,6 +27,7 @@ pub mod restitch {
             status: Room::LOBBY,
             revision: [0; 2],
             claimed: [false; 2],
+            provisioned: [false; 2],
         });
         Ok(())
     }
@@ -31,7 +35,10 @@ pub mod restitch {
     pub fn join(ctx: Context<RoomAction>) -> Result<()> {
         let room = &mut ctx.accounts.room;
         require_eq!(room.status, Room::LOBBY, RestitchError::WrongStage);
-        require!(!room.players.contains(&ctx.accounts.payer.key()), RestitchError::AlreadyJoined);
+        require!(
+            !room.players.contains(&ctx.accounts.payer.key()),
+            RestitchError::AlreadyJoined
+        );
         require_keys_eq!(room.players[1], Pubkey::default(), RestitchError::Full);
         room.players[1] = ctx.accounts.payer.key();
         Ok(())
@@ -49,27 +56,78 @@ pub mod restitch {
         let mut room = Room::try_deserialize(&mut &info.try_borrow_data()?[..])?;
         room.seat(ctx.accounts.payer.key())?;
         require!(room.ready == [true, true], RestitchError::NotReady);
+        require!(
+            room.provisioned == [true, true],
+            RestitchError::EditionsMissing
+        );
         require_eq!(room.status, Room::LOBBY, RestitchError::WrongStage);
         room.status = Room::LIVE;
         room.try_serialize(&mut &mut info.try_borrow_mut_data()?[..])?;
         ctx.accounts.delegate_room(
-            &ctx.accounts.payer, &[b"room", &nonce],
-            DelegateConfig { validator: Some(VALIDATOR), ..Default::default() },
+            &ctx.accounts.payer,
+            &[b"room", &nonce],
+            DelegateConfig {
+                validator: Some(VALIDATOR),
+                ..Default::default()
+            },
         )?;
         Ok(())
     }
 
     pub fn translate(ctx: Context<Play>, x: i16, y: i16, revision: u32) -> Result<()> {
-        ctx.accounts.room.apply(ctx.accounts.payer.key(), Move::Translate(x, y), revision, Clock::get()?.unix_timestamp)
+        ctx.accounts.room.apply(
+            ctx.accounts.payer.key(),
+            Move::Translate(x, y),
+            revision,
+            Clock::get()?.unix_timestamp,
+        )
     }
 
     pub fn rotate(ctx: Context<Play>, angle: u16, revision: u32) -> Result<()> {
-        ctx.accounts.room.apply(ctx.accounts.payer.key(), Move::Rotate(angle), revision, Clock::get()?.unix_timestamp)
+        ctx.accounts.room.apply(
+            ctx.accounts.payer.key(),
+            Move::Rotate(angle),
+            revision,
+            Clock::get()?.unix_timestamp,
+        )
     }
 
     pub fn finalize(ctx: Context<Play>) -> Result<()> {
-        ctx.accounts.room.finish(ctx.accounts.payer.key(), Clock::get()?.unix_timestamp)
+        ctx.accounts
+            .room
+            .finish(ctx.accounts.payer.key(), Clock::get()?.unix_timestamp)
     }
+
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        let a = ctx.accounts;
+        a.room.seat(a.payer.key())?;
+        require_eq!(a.room.status, Room::COMPLETE, RestitchError::Unsettled);
+        MagicIntentBundleBuilder::new(
+            a.payer.to_account_info(),
+            a.magic_context.to_account_info(),
+            a.magic_program.to_account_info(),
+        )
+        .commit_and_undelegate(&[a.room.to_account_info()])
+        .build_and_invoke()?;
+        Ok(())
+    }
+
+    pub fn provision(ctx: Context<Provision>, slot: u8) -> Result<()> {
+        editions::provision(ctx, slot)
+    }
+
+    pub fn claim(ctx: Context<Claim>, slot: u8) -> Result<()> {
+        editions::claim(ctx, slot)
+    }
+}
+
+#[commit]
+#[derive(Accounts)]
+pub struct Settle<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(mut, seeds = [b"room", &room.nonce], bump)]
+    pub room: Account<'info, Room>,
 }
 
 #[delegate]
@@ -122,6 +180,7 @@ pub struct Room {
     pub status: u8,
     pub revision: [u32; 2],
     pub claimed: [bool; 2],
+    pub provisioned: [bool; 2],
 }
 
 impl Room {
@@ -130,7 +189,9 @@ impl Room {
     const COMPLETE: u8 = 2;
 
     fn seat(&self, wallet: Pubkey) -> Result<usize> {
-        self.players.iter().position(|key| *key == wallet)
+        self.players
+            .iter()
+            .position(|key| *key == wallet)
             .ok_or_else(|| error!(RestitchError::WrongWallet))
     }
 }
@@ -149,7 +210,10 @@ impl Room {
         match action {
             Move::Translate(x, y) => {
                 require_eq!(seat, 0, RestitchError::WrongRole);
-                require!((-24..=24).contains(&x) && (-24..=24).contains(&y), RestitchError::Bounds);
+                require!(
+                    (-24..=24).contains(&x) && (-24..=24).contains(&y),
+                    RestitchError::Bounds
+                );
                 require!((x, y) != (self.x, self.y), RestitchError::NoMove);
                 (self.x, self.y) = (x, y);
             }
@@ -162,8 +226,10 @@ impl Room {
         }
         self.revision[seat] = next;
         self.moved[seat] = true;
-        if self.moved == [true, true] && (-1..=1).contains(&self.x)
-            && (-1..=1).contains(&self.y) && (self.angle <= 3 || self.angle >= 357)
+        if self.moved == [true, true]
+            && (-1..=1).contains(&self.x)
+            && (-1..=1).contains(&self.y)
+            && (self.angle <= 3 || self.angle >= 357)
         {
             self.hold_start.get_or_insert(now);
         } else {
@@ -176,8 +242,20 @@ impl Room {
         self.seat(wallet)?;
         require_eq!(self.status, Self::LIVE, RestitchError::WrongStage);
         // Whole-second timestamps can cross two tick boundaries in less than two seconds.
-        require!(self.hold_start.is_some_and(|start| now.saturating_sub(start) >= 3), RestitchError::Hold);
+        require!(
+            self.hold_start
+                .is_some_and(|start| now.saturating_sub(start) >= 3),
+            RestitchError::Hold
+        );
         self.status = Self::COMPLETE;
+        Ok(())
+    }
+
+    fn check_claim(&self, seat: usize, slot: usize) -> Result<()> {
+        require_eq!(self.status, Self::COMPLETE, RestitchError::Unsettled);
+        require_eq!(slot, seat, RestitchError::WrongRole);
+        require!(self.provisioned[slot], RestitchError::EditionsMissing);
+        require!(!self.claimed[slot], RestitchError::AlreadyClaimed);
         Ok(())
     }
 }
@@ -204,5 +282,10 @@ pub enum RestitchError {
     StaleMove,
     #[msg("Both players must move and maintain alignment for two full seconds.")]
     Hold,
+    #[msg("Both editions must be provisioned before play.")]
+    EditionsMissing,
+    #[msg("Wait for confirmed Solana settlement.")]
+    Unsettled,
+    #[msg("This seat has already claimed its edition.")]
+    AlreadyClaimed,
 }
-
