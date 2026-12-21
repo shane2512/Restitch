@@ -1,7 +1,8 @@
 import { Buffer } from 'buffer';
-import { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
+import { ComputeBudgetProgram, Connection, PublicKey, SYSVAR_RENT_PUBKEY, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
+import bs58 from 'bs58';
 import {
-  DELEGATION_PROGRAM_ID, MAGIC_PROGRAM_ID,
+  DELEGATION_PROGRAM_ID, MAGIC_PROGRAM_ID, MAGIC_CONTEXT_ID, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID,
   delegationRecordPdaFromDelegatedAccount, delegationMetadataPdaFromDelegatedAccount,
   delegateBufferPdaFromDelegatedAccountAndOwnerProgram,
 } from '@magicblock-labs/ephemeral-rollups-sdk';
@@ -20,6 +21,14 @@ export const inviteRoom = value => address(value.trim()) ||
   address(value.trim().match(/^https?:\/\/[^/?#]+\/room\/([1-9A-HJ-NP-Za-km-z]+)\/?(?:[?#].*)?$/)?.[1]);
 export const pda = (...seeds) => PublicKey.findProgramAddressSync(seeds, program)[0];
 export const key = value => typeof value === 'string' ? new PublicKey(value) : value;
+const metadataProgram = new PublicKey('metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s');
+export const edition = (id, slot) => pda(Buffer.from('edition'), key(id).toBuffer(), Buffer.from([slot]));
+export const associated = (owner, mint) => PublicKey.findProgramAddressSync(
+  [key(owner).toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mint.toBuffer()], ASSOCIATED_TOKEN_PROGRAM_ID,
+)[0];
+const metadata = mint => PublicKey.findProgramAddressSync(
+  [Buffer.from('metadata'), metadataProgram.toBuffer(), mint.toBuffer()], metadataProgram,
+)[0];
 export const writable = pubkey => ({ pubkey: key(pubkey), isSigner: false, isWritable: true });
 export const readonly = pubkey => ({ ...writable(pubkey), isWritable: false });
 export const signer = pubkey => ({ ...writable(pubkey), isSigner: true });
@@ -90,12 +99,7 @@ export async function send(rpc, payer, instructions) {
   const signed = await phantom().signTransaction(tx);
   if (wallet() !== payer.toBase58()) throw new Error('Wallet changed before submission.');
   // Read the locally signed signature before submission so timeouts can be reconciled after a reload.
-  const signature = signed.signatures[0].signature;
-  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-  let value = BigInt('0x' + Buffer.from(signature).toString('hex'));
-  let encoded = '';
-  while (value) { encoded = alphabet[Number(value % 58n)] + encoded; value /= 58n; }
-  for (const byte of signature) { if (byte) break; encoded = '1' + encoded; }
+  const encoded = bs58.encode(signed.signatures[0].signature);
   localStorage.setItem(pendingKey(payer), JSON.stringify({ signature: encoded, endpoint: rpc.rpcEndpoint, lastValidBlockHeight: latest.lastValidBlockHeight }));
   await rpc.sendRawTransaction(signed.serialize());
   const confirmation = await rpc.confirmTransaction({ signature: encoded, ...latest }, 'confirmed');
@@ -113,10 +117,46 @@ export async function createRoom() {
   if (!previous || !await readRoom(room.toBase58())) {
     localStorage.setItem(storageKey, nonce.toString('hex'));
     const ix = await instruction('create', [signer(payer), writable(room), readonly(SystemProgram.programId)], nonce);
-    await send(base, payer, [ix]);
+    const provisions = await Promise.all([0, 1].map(slot => provisionInstruction(room, payer, slot)));
+    await send(base, payer, [ComputeBudgetProgram.setComputeUnitLimit({ units: 600000 }), ix, ...provisions]);
   }
   localStorage.removeItem(storageKey);
   return room.toBase58();
+}
+
+export function provisionInstruction(room, payer, slot) {
+  const mint = edition(room, slot);
+  return instruction('provision', [signer(payer), writable(room), writable(mint),
+    writable(associated(room, mint)), writable(metadata(mint)), readonly(TOKEN_PROGRAM_ID),
+    readonly(ASSOCIATED_TOKEN_PROGRAM_ID), readonly(metadataProgram), readonly(SystemProgram.programId),
+    readonly(SYSVAR_RENT_PUBKEY)], Buffer.from([slot]));
+}
+
+export function claimInstruction(id, payer, slot) {
+  const mint = edition(id, slot);
+  return instruction('claim', [signer(payer), writable(id), readonly(mint),
+    writable(associated(id, mint)), writable(associated(payer, mint)), readonly(MAGIC_CONTEXT_ID),
+    readonly(TOKEN_PROGRAM_ID), readonly(ASSOCIATED_TOKEN_PROGRAM_ID), readonly(SystemProgram.programId)], Buffer.from([slot]));
+}
+
+export async function settleRoom(id) {
+  const payer = await connect();
+  const ix = await instruction('settle', [signer(payer), writable(id), readonly(MAGIC_PROGRAM_ID), writable(MAGIC_CONTEXT_ID)]);
+  return send(er, payer, [ix]);
+}
+
+export async function claimEdition(id) {
+  const payer = await connect();
+  const room = await readRoom(id);
+  if (!room?.canonical || room.stage !== 2) throw new Error('Wait for confirmed Solana settlement.');
+  const seat = room.players.indexOf(payer.toBase58());
+  if (seat < 0 || room.claimed[seat]) throw new Error('This wallet has no available claim.');
+  return send(base, payer, [await claimInstruction(id, payer, seat)]);
+}
+
+export async function ownerBalance(owner, mint) {
+  const { value } = await base.getParsedTokenAccountsByOwner(key(owner), { mint });
+  return value.reduce((total, entry) => total + BigInt(entry.account.data.parsed.info.tokenAmount.amount), 0n);
 }
 
 export async function startRoom(room) {

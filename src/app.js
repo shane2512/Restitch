@@ -1,5 +1,6 @@
 import './design.css';
 import { game } from './game.js';
+import { results } from './results.js';
 import { board, paint, initialPose, step, bindKeys, moveButtons, rotateButtons } from './puzzle.js';
 import { address, inviteRoom, createRoom, lobbyAction, readRoom, wallet, connect, program, phantom, mobileLink, startRoom } from './chain.js';
 
@@ -123,4 +124,5 @@ if (location.pathname === '/') landing();
 else if (location.pathname === '/practice') practice();
 else if (route && address(route[1]) && !route[2]) void lobby(route[1]);
 else if (route && address(route[1]) && route[2] === 'play') game(route[1], { page, perform, report, status, navigate });
+else if (route && address(route[1]) && route[2] === 'result') results(route[1], { page, perform, report, status, preview });
 else page.innerHTML = '<h1>Page unavailable</h1><p><a href="/">Back to Restitch</a></p>';
