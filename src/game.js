@@ -1,5 +1,5 @@
 import { board, paint, step, bindKeys, moveButtons, rotateButtons } from './puzzle.js';
-import { connect, er, observeRoom, phantom, playAction, readErTime, readRoom, wallet } from './chain.js';
+import { connect, er, observeRoom, walletProvider, playAction, readErTime, readRoom, wallet } from './chain.js';
 
 export function game(id, { page, perform, report, status, navigate }) {
   page.innerHTML = `<h1>Restore the seam</h1><div class="workbench">${board}<section>
@@ -7,8 +7,8 @@ export function game(id, { page, perform, report, status, navigate }) {
     <p id="partner"></p><p data-pose></p><p id="hold" role="status"></p>
     <progress id="hold-progress" aria-label="Alignment hold" max="3" value="0"></progress>
     <p id="draft"></p><div id="game-controls" class="controls"></div>
-    <p>Use the arrow keys or the buttons, then sign the move in Phantom.</p>
-    <div class="actions"><button id="connect">Connect Phantom</button><button id="send" class="primary" hidden>Send move</button>
+    <p>Use the arrow keys or the buttons, then sign the move in your wallet.</p>
+    <div class="actions"><button id="connect">Connect wallet</button><button id="send" class="primary" hidden>Send move</button>
     <button id="finish" class="primary" hidden>Confirm restoration</button></div>
     ${status}<a href="/room/${id}">Back to lobby</a></section></div>`;
   let room, draft, time, previousSeat;
@@ -55,7 +55,7 @@ export function game(id, { page, perform, report, status, navigate }) {
     render();
     report('Wallet connected.');
   });
-  element('send').onclick = event => perform(event.currentTarget, 'Approve your move in Phantom…', async () => {
+  element('send').onclick = event => perform(event.currentTarget, 'Approve your move in your wallet…', async () => {
     await playAction(seatOf() === 0 ? 'translate' : 'rotate', room, draft);
     draft = null;
     render();
@@ -65,8 +65,8 @@ export function game(id, { page, perform, report, status, navigate }) {
     await playAction('finalize', room);
     navigate('/room/' + id + '/result');
   });
-  phantom()?.connect({ onlyIfTrusted: true }).then(render).catch(() => {});
-  phantom()?.on('accountChanged', render);
+  walletProvider()?.connect({ onlyIfTrusted: true }).then(render).catch(() => {});
+  walletProvider()?.on('accountChanged', render);
   const stop = observeRoom(id, er, next => {
     if (!next || next.stage === 0) {
       report('Waiting for the delegated room. Check the lobby if this persists.');

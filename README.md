@@ -39,7 +39,7 @@ Copy `.env.example` to `.env`. The frontend variables are public.
 | `VITE_SITE_URL` | Approved public HTTPS origin. The frontend build uses it to emit `edition.json`. |
 | `RESTITCH_METADATA_URI` | Compile-time Rust environment variable. Set it to the same public origin followed by `/edition.json` for immutable metadata with the room and edition encoded in the URI fragment. |
 
-Use Phantom on desktop or open the exact invite in Phantom's mobile browser using the footer link. Enable Solana devnet in Phantom's developer settings and fund each player's public address at the official faucet. The room creator funds account rent, both edition mints, custody accounts and metadata. Each player covers their own approvals and claim ATA rent where applicable. All funds and editions are devnet-only. Public RPC availability and wallet rendering require verification at release. [Phantom Solana integration](https://docs.phantom.com/solana/integrating-phantom) · [Solana faucet](https://faucet.solana.com/)
+Select Phantom or Solflare and use its desktop extension or open the exact invite in its mobile browser using the footer link. Enable Solana devnet in your wallet settings and fund each player's public address at the official faucet. The room creator funds account rent, both edition mints, custody accounts and metadata. Each player covers their own approvals and claim ATA rent where applicable. All funds and editions are devnet-only. Public RPC availability and wallet rendering require verification at release. [Phantom Solana integration](https://docs.phantom.com/solana/integrating-phantom) · [Solana faucet](https://faucet.solana.com/)
 
 ## Deployment review
 

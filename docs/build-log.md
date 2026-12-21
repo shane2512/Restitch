@@ -105,3 +105,7 @@ The two on-chain metadata accounts contain the public manifest URL with the room
 The independent devnet room `DPhSpCPiy1N12ijj5EiPAS1cVGyYrFQoDJBjLh1VLyxh` was completed and two distinct settlement transactions were submitted concurrently. One request was accepted as `4LQNZskEUbmZXXXbW2pYDR25rk8242B21EWyLKS12iSXZz6drPMEJYzVo5zPypMc47EpiZXshkmq9gUBxDgNWG6S`, and the other was rejected during simulation. The room subsequently read as complete and canonically owned by the base program. This checks simultaneous retry, while a dropped or timed-out browser transaction still needs human wallet verification.
 
 Chrome headless opened the deployed landing, used Practice, and loaded confirmed Results at desktop 1440px and iPhone 13 390px viewports. Both displayed the confirmed Solana state without JavaScript page errors. The actual mobile wallet, redirect behavior and two independent network participants remain open.
+
+### Solflare wallet integration
+
+The wallet selector supports Phantom and Solflare injected providers, retains the selected wallet across reloads, and offers each wallet's mobile-browser link. The chosen provider signs transactions through the existing reconciliation path. Local checks passed with 3 JavaScript tests and 4 Playwright tests, including a simulated Solflare provider and reload. The real Solflare mobile signing flow remains pending a physical-device test.

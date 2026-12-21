@@ -17,7 +17,7 @@ test('desktop and isolated mobile-view sessions preserve invite routes', async (
     await mobile.goto(page.url());
     await mobile.reload();
     await expect(mobile.getByRole('heading')).toHaveText('Room lobby');
-    await expect(mobile.getByRole('link', { name: 'Open this page in Phantom' }))
+    await expect(mobile.getByRole('link', { name: 'Open in Phantom' }))
       .toHaveAttribute('href', /phantom\.com\/ul\/browse\//);
   } finally { await second.close(); }
 });
@@ -49,4 +49,24 @@ test('live play and results remain separate and fail closed without deployment',
   await expect(page.getByRole('heading', { name: 'Restoration results' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Chain state unavailable' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Claim my edition' })).toHaveCount(0);
+});
+
+test('Solflare selection survives refresh and connects through the selected provider', async ({ page }) => {
+  await page.addInitScript(() => {
+    const publicKey = { toBase58: () => '11111111111111111111111111111111' };
+    window.solflare = {
+      isSolflare: true,
+      publicKey: null,
+      connect: async function () { this.publicKey = publicKey; return { publicKey }; },
+      on: () => {},
+    };
+  });
+  await page.goto('/room/6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv/play');
+  await page.locator('#wallet-choice').selectOption('solflare');
+  await page.waitForLoadState('domcontentloaded');
+  await page.getByRole('button', { name: 'Connect wallet' }).click();
+  await expect(page.getByText('Wallet connected.')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#wallet-choice')).toHaveValue('solflare');
+  await expect(page.getByRole('link', { name: 'Open in Solflare' })).toHaveAttribute('href', /solflare\.com\/ul\/v1\/browse\//);
 });

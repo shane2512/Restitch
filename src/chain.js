@@ -14,8 +14,13 @@ export const program = config.VITE_PROGRAM_ID ? new PublicKey(config.VITE_PROGRA
 export const base = new Connection(config.VITE_BASE_RPC || 'https://api.devnet.solana.com', 'confirmed');
 export const er = new Connection(config.VITE_ER_RPC || 'https://devnet-us.magicblock.app', 'confirmed');
 export const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
-export const phantom = () => window.phantom?.solana;
-export const wallet = () => phantom()?.publicKey?.toBase58();
+export function walletProvider() {
+  const selected = localStorage.getItem('restitch-wallet');
+  if (selected === 'solflare') return window.solflare?.isSolflare ? window.solflare : null;
+  if (selected === 'phantom') return window.phantom?.solana;
+  return window.phantom?.solana || (window.solflare?.isSolflare ? window.solflare : null);
+}
+export const wallet = () => walletProvider()?.publicKey?.toBase58();
 export const address = text => {
   try { return new PublicKey(text).toBase58() === text ? text : null; } catch { return null; }
 };
@@ -38,10 +43,13 @@ export const discriminator = async label =>
   Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(label))).subarray(0, 8);
 
 export async function connect() {
-  if (!phantom()) throw new Error('Open Restitch in Phantom using the link below, or install the desktop extension.');
-  return (await phantom().connect()).publicKey;
+  const provider = walletProvider();
+  if (!provider) throw new Error('Choose an installed wallet or open this page in its mobile browser using the links below.');
+  const result = await provider.connect();
+  return result?.publicKey || provider.publicKey;
 }
 
+export const solflareLink = () => `https://solflare.com/ul/v1/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`;
 export const mobileLink = () => `https://phantom.com/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`;
 
 export async function instruction(name, keys, data = Buffer.alloc(0)) {
@@ -99,7 +107,7 @@ export async function send(rpc, payer, instructions) {
   if (!await base.getBalance(payer)) throw new Error('This wallet needs devnet SOL. Use the Solana faucet below.');
   const latest = await rpc.getLatestBlockhash();
   const tx = new Transaction({ feePayer: payer, blockhash: latest.blockhash, lastValidBlockHeight: latest.lastValidBlockHeight }).add(...instructions);
-  const signed = await phantom().signTransaction(tx);
+  const signed = await walletProvider().signTransaction(tx);
   if (wallet() !== payer.toBase58()) throw new Error('Wallet changed before submission.');
   // Read the locally signed signature before submission so timeouts can be reconciled after a reload.
   const encoded = bs58.encode(signed.signatures[0].signature);

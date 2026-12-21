@@ -2,13 +2,20 @@ import './design.css';
 import { game } from './game.js';
 import { results } from './results.js';
 import { board, paint, initialPose, step, bindKeys, moveButtons, rotateButtons } from './puzzle.js';
-import { address, inviteRoom, createRoom, lobbyAction, readRoom, wallet, connect, program, phantom, mobileLink, startRoom } from './chain.js';
+import { address, inviteRoom, createRoom, lobbyAction, readRoom, wallet, connect, program, walletProvider, mobileLink, solflareLink, startRoom } from './chain.js';
 
 const root = document.querySelector('#app');
-root.innerHTML = `<header><a class="wordmark" href="/">Restitch</a><a href="/practice">Practice</a></header>
+root.innerHTML = `<header><a class="wordmark" href="/">Restitch</a><label>Wallet <select id="wallet-choice"><option value="phantom">Phantom</option><option value="solflare">Solflare</option></select></label><a href="/practice">Practice</a></header>
   <main id="page"></main><footer id="help"><span>Solana devnet · test SOL only</span>
   <a href="https://faucet.solana.com/">Get devnet SOL</a><a href="https://phantom.com/download">Get Phantom</a>
-  <a href="${mobileLink()}">Open this page in Phantom</a></footer>`;
+  <a href="${mobileLink()}">Open in Phantom</a><a href="${solflareLink()}">Open in Solflare</a></footer>`;
+const choice = document.querySelector('#wallet-choice');
+const savedWallet = localStorage.getItem('restitch-wallet');
+choice.value = savedWallet || (window.solflare?.isSolflare && !window.phantom?.solana ? 'solflare' : 'phantom');
+choice.addEventListener('change', () => {
+  localStorage.setItem('restitch-wallet', choice.value);
+  location.reload();
+});
 const page = document.querySelector('#page');
 const preview = '<figure><img src="/tideline.jpg" width="1000" height="800" alt=""><figcaption>Tideline</figcaption></figure>';
 const status = '<p id="status" role="status"></p>';
@@ -38,8 +45,8 @@ function landing() {
   page.innerHTML = `<section class="hero"><div><h1>Restore one artwork together</h1>
     <p>One person moves the fragment. The other turns it. Bring the seam together and hold it for two seconds.</p>
     <div class="actions"><button id="create" class="primary">Create a room</button><a class="button" href="/practice">Try controls</a></div>
-    <p>Live play uses Phantom and Solana devnet. Each player needs a separate wallet and test SOL for fees.
-    On mobile, open the invite in Phantom’s built-in browser. <a href="#help">Wallet and funding help</a></p>
+    <p>Live play uses Phantom or Solflare on Solana devnet. Each player needs a separate wallet and test SOL for fees.
+    On mobile, open the invite in your wallet’s built-in browser. <a href="#help">Wallet and funding help</a></p>
     <form><label for="invite">Join by invite</label><div class="actions"><input id="invite" name="invite" placeholder="Room link or room address" required><button>Open lobby</button></div></form>
     ${status}</div>${preview}</section>
     <section class="guide"><h2>How it works</h2><ol><li>Create a room and send its invite to a friend.</li>
@@ -96,7 +103,7 @@ async function lobby(id) {
       if (room.stage === 1 && seat >= 0) return navigate('/room/' + id + '/play');
       panel.innerHTML = `<p>Wallet: ${currentWallet || 'Disconnected'} · Devnet</p><ul class="roles">
         ${room.players.map((player, i) => `<li><strong>${i ? 'Rotate' : 'Move'}</strong><br>${player || 'Open seat'}<br>${room.ready[i] ? 'Ready' : 'Waiting'}</li>`).join('')}
-        </ul>${!currentWallet ? '<button id="connect" class="primary">Connect Phantom</button>' :
+        </ul>${!currentWallet ? '<button id="connect" class="primary">Connect wallet</button>' :
         seat < 0 ? (room.players[1] ? '<p>This room is full. <a href="/">Create another room</a>.</p>' : '<button id="join" class="primary">Join as Rotate</button>') :
         room.ready.every(Boolean) ? '<button id="start" class="primary">Start restoration</button>' :
         room.ready[seat] ? '<p>Ready. Waiting for both seats to start.</p>' : '<button id="ready" class="primary">Ready</button>'}`;
@@ -115,8 +122,8 @@ async function lobby(id) {
       if (!busy) report(error.message);
     }
   }
-  phantom()?.connect({ onlyIfTrusted: true }).then(refresh).catch(() => {});
-  phantom()?.on('accountChanged', refresh);
+  walletProvider()?.connect({ onlyIfTrusted: true }).then(refresh).catch(() => {});
+  walletProvider()?.on('accountChanged', refresh);
   await refresh();
   setInterval(() => { if (!busy && program) void refresh(); }, 1800);
 }

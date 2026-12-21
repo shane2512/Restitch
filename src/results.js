@@ -1,5 +1,5 @@
 import {
-  base, claimEdition, connect, createRoom, edition, er, ownerBalance, phantom, readRoom, settleRoom, wallet,
+  base, claimEdition, connect, createRoom, edition, er, ownerBalance, walletProvider, readRoom, settleRoom, wallet,
 } from './chain.js';
 
 const explorer = (kind, value) => `https://explorer.solana.com/${kind}/${value}?cluster=devnet`;
@@ -44,7 +44,7 @@ export function results(id, { page, perform, report, status, preview, navigate }
           ${canonical.claimed[slot] ? (balances[slot] === 1n ? 'Claimed · ownership verified' : 'Claimed · seat wallet balance is zero') : 'Available to its seat'}<br>
           <a href="${explorer('address', mint)}">Mint</a> · <a href="${explorer('address', owner)}">Seat wallet</a></li>`;
       }).join('')}</ul>` : ''}
-      ${!wallet() && complete ? '<button id="connect-result">Connect Phantom</button>' : ''}
+      ${!wallet() && complete ? '<button id="connect-result">Connect wallet</button>' : ''}
       ${complete && wallet() && seat < 0 ? '<p>Use a wallet registered to this room to act.</p>' : ''}
       ${complete && !ready && seat >= 0 ? '<button id="settle" class="primary">Settle on Solana</button>' : ''}
       ${ready && seat >= 0 && !canonical.claimed[seat] ? '<button id="claim" class="primary">Claim my edition</button>' : ''}
@@ -59,13 +59,13 @@ export function results(id, { page, perform, report, status, preview, navigate }
       panel.querySelector('#connect-result')?.addEventListener('click', event =>
         perform(event.currentTarget, 'Connecting…', async () => { await connect(); report('Wallet connected.'); await refresh(); }));
       panel.querySelector('#settle')?.addEventListener('click', event =>
-        perform(event.currentTarget, 'Approve settlement in Phantom…', async () => {
+        perform(event.currentTarget, 'Approve settlement in your wallet…', async () => {
           await settleRoom(id);
           report('Settlement requested. Waiting for Solana to confirm ownership of the room.');
           await refresh();
         }));
       panel.querySelector('#claim')?.addEventListener('click', event =>
-        perform(event.currentTarget, 'Approve your claim in Phantom…', async () => {
+        perform(event.currentTarget, 'Approve your claim in your wallet…', async () => {
           const payer = wallet();
           const signature = await claimEdition(id);
           localStorage.setItem('restitch-claim:' + id + ':' + payer, signature);
@@ -80,8 +80,8 @@ export function results(id, { page, perform, report, status, preview, navigate }
       report(error.message + ' This page will retry.');
     } finally { refreshing = false; }
   }
-  phantom()?.connect({ onlyIfTrusted: true }).then(refresh).catch(() => {});
-  phantom()?.on('accountChanged', refresh);
+  walletProvider()?.connect({ onlyIfTrusted: true }).then(refresh).catch(() => {});
+  walletProvider()?.on('accountChanged', refresh);
   void refresh();
   const timer = setInterval(refresh, 2400);
   window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
