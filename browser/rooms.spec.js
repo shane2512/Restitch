@@ -18,7 +18,7 @@ test('desktop and isolated mobile-view sessions preserve invite routes', async (
     await mobile.reload();
     await expect(mobile.getByRole('heading')).toHaveText('Room lobby');
     await expect(mobile.getByRole('link', { name: 'Open this page in Phantom' }))
-      .toHaveAttribute('href', /phantom.com\/ul\/v1\/browse/);
+      .toHaveAttribute('href', /phantom\.com\/ul\/browse\//);
   } finally { await second.close(); }
 });
 

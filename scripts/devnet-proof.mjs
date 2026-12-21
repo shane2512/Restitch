@@ -67,6 +67,12 @@ await reject('third wallet in full room', lobby('join', c), /Full|0x1772/);
 await reject('early claim', claim(a, 0), /Unsettled|0x177b/);
 await lobby('ready', a);
 await lobby('ready', b);
+for (const [name, payer] of [['join', a], ['ready', a], ['ready', b]]) {
+  await action(base, payer, lobbyInstruction(name, independent, payer.publicKey));
+}
+await action(base, b, startInstruction(await readRoom(independent), b.publicKey));
+await until('second delegated ER state', async () => (await readRoom(independent, er))?.stage === 1);
+await action(er, b, playInstruction('translate', independent, b.publicKey, { x: 2, y: 2 }, 0));
 const start = await action(base, a, startInstruction(await readRoom(id), a.publicKey));
 console.log('Delegated', start);
 await until('delegated ER state', async () => (await readRoom(id, er))?.stage === 1);
@@ -74,6 +80,7 @@ const move = (name, payer, pose, revision) =>
   action(er, payer, playInstruction(name, id, payer.publicKey, pose, revision));
 await reject('third wallet move', move('translate', c, { x: 0, y: 0 }, 0), /WrongWallet|0x1773/);
 await reject('wrong role move', move('rotate', a, { angle: 0 }, 0), /WrongRole|0x1775/);
+await reject('premature settlement', action(er, a, settleInstruction(id, a.publicKey)), /Unsettled|0x177b/);
 await move('translate', a, { x: 0, y: 0 }, 0);
 await reject('solo finalize', move('finalize', a), /Hold|0x1779/);
 await move('rotate', b, { angle: 0 }, 0);
@@ -97,6 +104,7 @@ const settled = await until('confirmed base owner and completion', async () => {
 });
 assert.deepEqual(settled.players, [a.publicKey.toBase58(), b.publicKey.toBase58()]);
 const baseCommit = await GetCommitmentSignature(commit, er);
+assert.match(baseCommit, /^[1-9A-HJ-NP-Za-km-z]{64,88}$/);
 console.log('Base settlement', baseCommit);
 await reject('wrong wallet claim', claim(c, 0), /WrongWallet|0x1773/);
 const [one, duplicate] = await Promise.allSettled([
@@ -124,8 +132,9 @@ const transfer = await submit(base, a, [
 ]);
 assert.equal(await ownerBalance(c.publicKey, mint), 1n);
 assert.equal(await ownerBalance(a.publicKey, mint), 0n);
-const other = await readRoom(independent);
-assert.deepEqual(other.players, [b.publicKey.toBase58(), null]);
-assert.equal(other.stage, 0);
+const other = await readRoom(independent, er);
+assert.deepEqual(other.players, [b.publicKey.toBase58(), a.publicKey.toBase58()]);
+assert.equal(other.stage, 1);
+assert.deepEqual([other.x, other.y, ...other.revision], [2, 2, 1, 0]);
 assert.deepEqual(other.claimed, [false, false]);
 console.log('Transferred', transfer, 'independent room', independent);

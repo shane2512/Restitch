@@ -44,7 +44,7 @@ Local reproduction commands ran 3 JS tests, 3 Rust tests and 3 Playwright tests.
 
 The Agave 3.1.9 Windows CLI ran from the local release archive. Its default platform-tools install reported Windows error 1314 while setting up a link. See the SBF result below. The reference pins require the upstream Anchor 1.0.2 transitive lock family. A fresh dependency resolution selected newer macros incompatible with Anchor 1.0.2. `Cargo.lock` preserves the compatible family.
 
-Production dependencies use MagicBlock's published web3.js integration. `npm audit --omit=dev` reports advisories in its transitive tree, including TEE components unused by Restitch, and the web3.js 1.x tree. Review these at the release gate. The Vite bundle also emits a size warning for the SDK-containing chunk.
+The browser uses the verified MagicBlock IDs and PDA seed bytes. The official SDK remains in the reproducible proof and verifies the browser protocol constants in the transaction tests. This dropped the browser app chunk from 724 kB to 270 kB and removed the runtime high-severity findings from unused SDK dependencies. `npm audit --omit=dev` reports four moderate advisories in the remaining web3.js 1.x tree. Review those at the release gate. The mobile link follows the dedicated Browse reference. [Phantom Browse](https://docs.phantom.com/phantom-deeplinks/other-methods/browse) · [Custom RPC submission](https://docs.phantom.com/solana/sending-a-transaction)
 
 ### Resume checkpoint
 

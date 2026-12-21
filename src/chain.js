@@ -1,11 +1,13 @@
 import { Buffer } from 'buffer';
 import { ComputeBudgetProgram, Connection, PublicKey, SYSVAR_RENT_PUBKEY, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import bs58 from 'bs58';
-import {
-  DELEGATION_PROGRAM_ID, MAGIC_PROGRAM_ID, MAGIC_CONTEXT_ID, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID,
-  delegationRecordPdaFromDelegatedAccount, delegationMetadataPdaFromDelegatedAccount,
-  delegateBufferPdaFromDelegatedAccountAndOwnerProgram,
-} from '@magicblock-labs/ephemeral-rollups-sdk';
+
+// Protocol constants from MagicBlock's web3.js SDK 0.14.3, checked by the transaction tests.
+const DELEGATION_PROGRAM_ID = new PublicKey('DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh');
+const MAGIC_PROGRAM_ID = new PublicKey('Magic11111111111111111111111111111111111111');
+const MAGIC_CONTEXT_ID = new PublicKey('MagicContext1111111111111111111111111111111');
+const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
 
 const config = import.meta.env ?? globalThis.process?.env ?? {};
 export const program = config.VITE_PROGRAM_ID ? new PublicKey(config.VITE_PROGRAM_ID) : null;
@@ -40,7 +42,7 @@ export async function connect() {
   return (await phantom().connect()).publicKey;
 }
 
-export const mobileLink = () => `https://phantom.com/ul/v1/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`;
+export const mobileLink = () => `https://phantom.com/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`;
 
 export async function instruction(name, keys, data = Buffer.alloc(0)) {
   if (!program) throw new Error('Live play is unavailable until the devnet program is deployed.');
@@ -173,11 +175,13 @@ export async function startRoom(room) {
 
 export async function startInstruction(room, payer) {
   const id = key(room.id);
+  const delegationAddress = (seed, owner) =>
+    PublicKey.findProgramAddressSync([Buffer.from(seed), id.toBuffer()], owner)[0];
   const accounts = [
     signer(payer),
-    writable(delegateBufferPdaFromDelegatedAccountAndOwnerProgram(id, program)),
-    writable(delegationRecordPdaFromDelegatedAccount(id)),
-    writable(delegationMetadataPdaFromDelegatedAccount(id)),
+    writable(delegationAddress('buffer', program)),
+    writable(delegationAddress('delegation', DELEGATION_PROGRAM_ID)),
+    writable(delegationAddress('delegation-metadata', DELEGATION_PROGRAM_ID)),
     writable(id), readonly(program), readonly(DELEGATION_PROGRAM_ID), readonly(SystemProgram.programId),
   ];
   return instruction('start', accounts, room.nonce);
