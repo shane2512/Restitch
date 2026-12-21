@@ -1,6 +1,10 @@
 import { Buffer } from 'buffer';
 import { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
-import { DELEGATION_PROGRAM_ID } from '@magicblock-labs/ephemeral-rollups-sdk';
+import {
+  DELEGATION_PROGRAM_ID, MAGIC_PROGRAM_ID,
+  delegationRecordPdaFromDelegatedAccount, delegationMetadataPdaFromDelegatedAccount,
+  delegateBufferPdaFromDelegatedAccountAndOwnerProgram,
+} from '@magicblock-labs/ephemeral-rollups-sdk';
 
 globalThis.Buffer ??= Buffer;
 
@@ -113,6 +117,68 @@ export async function createRoom() {
   }
   localStorage.removeItem(storageKey);
   return room.toBase58();
+}
+
+export async function startRoom(room) {
+  const payer = await connect();
+  const id = key(room.id);
+  const accounts = [
+    signer(payer),
+    writable(delegateBufferPdaFromDelegatedAccountAndOwnerProgram(id, program)),
+    writable(delegationRecordPdaFromDelegatedAccount(id)),
+    writable(delegationMetadataPdaFromDelegatedAccount(id)),
+    writable(id), readonly(program), readonly(DELEGATION_PROGRAM_ID), readonly(SystemProgram.programId),
+  ];
+  await send(base, payer, [await instruction('start', accounts, room.nonce)]);
+}
+
+export function observeRoom(id, rpc, handle, fail) {
+  let ticket = 0;
+  const update = async account => {
+    const current = ++ticket;
+    try {
+      const room = await roomData(id, account);
+      if (current === ticket) handle(room);
+    } catch (error) { fail(error); }
+  };
+  if (!program) {
+    fail(new Error('Live play is awaiting its devnet deployment.'));
+    return () => {};
+  }
+  const subscription = rpc.onAccountChange(key(id), update, 'confirmed');
+  const timer = setInterval(refresh, 2000);
+  function refresh() {
+    const current = ticket;
+    rpc.getAccountInfo(key(id)).then(account => {
+      if (current === ticket) return update(account);
+    }).catch(fail);
+  }
+  refresh();
+  return () => {
+    clearInterval(timer);
+    void rpc.removeAccountChangeListener(subscription);
+  };
+}
+
+export async function readErTime() {
+  const clock = await er.getAccountInfo(key('SysvarC1ock11111111111111111111111111111111'));
+  return clock ? Number(Buffer.from(clock.data).readBigInt64LE(32)) : null;
+}
+
+export async function playAction(name, room, pose) {
+  const payer = await connect();
+  const seat = room.players.indexOf(payer.toBase58());
+  if (seat < 0) throw new Error('Connect a wallet with a seat in this room.');
+  const data = Buffer.alloc(name === 'finalize' ? 0 : seat === 0 ? 8 : 6);
+  if (name !== 'finalize') {
+    if (seat === 0) {
+      data.writeInt16LE(pose.x, 0);
+      data.writeInt16LE(pose.y, 2);
+    } else data.writeUInt16LE(pose.angle, 0);
+    data.writeUInt32LE(room.revision[seat], data.length - 4);
+  }
+  if ((await readRoom(room.id))?.canonical !== false) throw new Error('This room is not delegated. Refresh the lobby or results.');
+  return send(er, payer, [await instruction(name, [signer(payer), writable(room.id), readonly(MAGIC_PROGRAM_ID)], data)]);
 }
 
 export async function lobbyAction(name, id) {
