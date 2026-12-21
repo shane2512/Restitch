@@ -57,3 +57,37 @@ The reserved program address is `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`. 
 | C | `8JemyKx4c7obhVLJ2Vkut5GJKAiMMQ6Y1CUd98n5raaA` |
 
 All three balances were 0 SOL on devnet at the checkpoint. Resume from the SBF build using the Microsoft C++ Build Tools with the Windows SDK, or a Linux Agave build environment. After measuring the ELF rent, fund the dedicated wallets using the official faucet. Select the final HTTPS origin before compiling immutable metadata. After explicit devnet deploy approval, execute the live proof before public hosting. Public hosting remains a separate approval. Record transaction signatures and an actual two-device smoke before marking the release complete.
+
+### WSL 2 build and test checkpoint
+
+Ubuntu 26.04.1 was verified as WSL 2 from PowerShell. The Windows checkout resolved to `/mnt/d/restitch`. Its tracked worktree was clean at `4c1d663`. The Windows mount had permission and throughput problems during tool extraction and npm setup, so the active build checkout moved to `/home/shane/restitch-linux` on `main`. It has the same history and all four original untracked documents. Build caches, dependencies and browser binaries use an ext4 staging volume mounted at `/mnt/restitch-buildfs` and backed by an ignored image on D:. Neither checkout received wallet keys.
+
+| Check | Result |
+| --- | --- |
+| `cargo build-sbf --arch v0 -- --locked` | Passed with Agave 3.1.9, platform-tools v1.52 and SBF Rust 1.89.0. The verified ELF is 443,496 bytes at `/mnt/restitch-buildfs/deploy/restitch.so`. The identical Windows artifact is `D:/restitch/target/restitch-wsl/artifacts/restitch.so`. |
+| `cargo test --locked --lib` | 3 passed on Ubuntu. The existing native Anchor configuration warnings remain. |
+| `npm test` and `npm run build` | 3 JavaScript tests passed and the frontend bundle built with Linux Node v26.12.1. |
+| `npx playwright test` | 3 passed using Chrome Headless Shell build 1208 with the Ubuntu 24.04 fallback selected by `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`. The pinned Playwright release does not have an Ubuntu 26.04 target. |
+| `node scripts/devnet-proof.mjs --check-rpc` | Passed. Base Solana core 4.5.0 and MagicBlock US 2.1.3 returned, with the ER Clock advancing from 1797863282 to 1797863284. |
+
+ELF SHA-256 is `b11cc00900a334cc3e82c26c843f5ac2c4e2a78100b4cde680f663e5b3798ede`. The verification build left `RESTITCH_METADATA_URI` unset because the public HTTPS origin is undecided. Rebuild and remeasure rent with the selected release origin before deployment.
+
+Devnet returned 0.000422300 SOL for the Program account, 1.142447675 SOL for ProgramData, and 1.142427075 SOL for a staging buffer of this ELF size. The combined conservative reserve before fees is 2.285297050 test SOL. For the existing proof wallets, budget A **2.40 DEV SOL** for deployment, its room and proof fees, B **0.05 DEV SOL** for its independent room and proof fees, and C **0.005 DEV SOL** for the negative-path and transfer checks. All three wallets had zero balance at the read-only check. The program ID remains `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`, with no executable account on devnet.
+
+The remaining checkpoint is to select the HTTPS origin, rebuild the release ELF and refresh its funding estimate, then obtain approval for devnet spending and deployment. The live MagicBlock lifecycle proof and public two-device tests remain gated.
+
+### Localhost verification and approved devnet run
+
+`local-demo` mode now serves the edition JSON at `http://localhost:4173/edition.json`. The manifest references `http://localhost:4173/tideline.jpg`. Production mode rejects that HTTP origin. A built preview served the manifest, artwork, and Results deep link. All 3 JavaScript, 3 Rust, and 3 browser tests passed. The read-only base and ER RPC checks also passed.
+
+A loopback Solana test validator loaded the verification ELF and cloned the devnet Metaplex program. It exercised actual metadata provisioning and SPL custody, verified both distinct mints had a single unit and revoked authorities, and rejected a direct claim before readiness for claims. It also verified join and ready transactions. This was a base-validator smoke test. The live MagicBlock proof is tracked separately.
+
+Devnet-only deployment and proof spending were explicitly approved. The CLI faucet returned a failed airdrop request. The agent faucet confirmed 0.1 devnet SOL for B (`5LhN3y2sf2hQU87MPo3Nt9ETDZhEYkEH9rFqQn5Yf5cZUvLshXScnMmJGYxPKWKa77pX4CnSh4JCTPetarP4y9sW`). B transferred 0.005 devnet SOL to C (`3aXgQaK8j71b5vnoyBhxBVbPvnXVb6H5TQaRVX8nzjpQsUzEAN58YS5FaqpiEnnkjgott8mqbtoHjga9422S2z53`). After user funding, confirmed balances were 5 SOL on A, 0.094995 SOL on B and 5.005 SOL on C, all on devnet.
+
+The public RPC upload was throttled. Retrying with the Agave TPU client filled the same deployment buffer. Its on-chain ELF compared byte for byte with the local sBPF v0 verification ELF. The loader rejected finalization as invalid account data and the program account remained absent. Devnet activated SIMD-0500, so a new deployment requires sBPF v3 or newer. [Solana feature-gate announcement](https://solana.com/id/news/solana-changelog-december-3-2026) · [SIMD-0500](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0500-disable-deployment-of-sbpf-v0-v1-v2.md)
+
+### Devnet verification checkpoint
+
+The sBPF v3 program compiled with platform-tools v1.56 and was deployed using Agave 4.5.0. Program ID `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`, deploy signature `3pUypytjD5dBwt6ZWCbpnXGYktALbwb8rG4dVgN1WcSP7uTNhezxsyqSYCBBi6H3pkVPmoaTU89zFRhbd3eqfWG4`.
+
+Room `EwENpBvCBF42iRfzyjKskDLyPjjv9TCrH7yr8tyHk6dZ` delegated, accepted both role moves, rejected third wallet, wrong role, premature settlement, solo completion and interrupted hold, and finalized on ER. Settlement request `Fafig4uWFZPKh6M71NZsvL1vs68TQg8CKFDLdJw3yPUPDuMdLp3isMEkFsntLdCDgeCUF3ava5Ae6CaLryZs1GJ` returned the room to confirmed canonical base ownership with completed status. SDK 0.14.3 could not find a settlement signature in the receipt, so the proof stopped at that assertion. Two claims were then independently recovered from the canonical room. Claim 1 `2Boi2X7LApj9WbV9V8oYu4H2VREZqEUhSukBtaJ7pjqJtMEELpYYHwmAd5mZWM4a2SN79qxua5feEHdHfQNNg5n3`, mint `4usRGebPjme4gy351mQc4g8T1Nn5hffCnGdVymnfh1g`. Claim 2 `2Jhp3N9Bro5PFHiWw342rzQE6MAUEvNWivjEGyjxkj9GSGXQMtFMtm97CaM1xT5YMEVV64J2oMHuxfSxDeHVXYuu`, mint `9rY1XH8SF4NP9wdh9RHjRWgtVcXx8XxSMio4sEFdjoQs`. Both original wallet balances were verified at one. Concurrent duplicate claim, separate transfer and public mobile checks remain open. The verification program was built with empty metadata URI.

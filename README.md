@@ -18,6 +18,15 @@ On Windows with Microsoft Edge installed, set `PLAYWRIGHT_CHANNEL=msedge` to use
 
 Without `VITE_PROGRAM_ID`, Landing and Practice work and the live routes explain their deployment dependency. The application has no mock rooms, simulated settlement or simulated claims. Tideline is an original procedural artwork created for this workspace and may be reused with this project.
 
+### Localhost metadata preview
+
+```sh
+VITE_SITE_URL=http://localhost:4173 npm run build -- --mode local-demo --outDir dist/local-demo
+VITE_SITE_URL=http://localhost:4173 npx vite preview --mode local-demo --outDir dist/local-demo --host localhost --port 4173 --strictPort
+```
+
+The preview serves `/edition.json` and `/tideline.jpg` on loopback. To use a deployed devnet program from the preview, set `VITE_PROGRAM_ID` when building. Set the permanent metadata URI only when a reachable HTTPS site has been approved.
+
 ## Configure live devnet
 
 Copy `.env.example` to `.env`. The frontend variables are public.
