@@ -9,9 +9,11 @@ import {
 
 globalThis.Buffer ??= Buffer;
 
-export const program = import.meta.env.VITE_PROGRAM_ID ? new PublicKey(import.meta.env.VITE_PROGRAM_ID) : null;
-export const base = new Connection(import.meta.env.VITE_BASE_RPC || 'https://api.devnet.solana.com', 'confirmed');
-export const er = new Connection(import.meta.env.VITE_ER_RPC || 'https://devnet-us.magicblock.app', 'confirmed');
+const config = import.meta.env ?? globalThis.process?.env ?? {};
+export const program = config.VITE_PROGRAM_ID ? new PublicKey(config.VITE_PROGRAM_ID) : null;
+export const base = new Connection(config.VITE_BASE_RPC || 'https://api.devnet.solana.com', 'confirmed');
+export const er = new Connection(config.VITE_ER_RPC || 'https://devnet-us.magicblock.app', 'confirmed');
+export const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 export const phantom = () => window.phantom?.solana;
 export const wallet = () => phantom()?.publicKey?.toBase58();
 export const address = text => {
@@ -93,6 +95,7 @@ async function reconcile(payer) {
 export async function send(rpc, payer, instructions) {
   if (wallet() !== payer.toBase58()) throw new Error('Wallet changed. Reconnect with your room wallet.');
   await reconcile(payer);
+  if (await base.getGenesisHash() !== DEVNET_GENESIS) throw new Error('Wrong network. Use Solana devnet.');
   if (!await base.getBalance(payer)) throw new Error('This wallet needs devnet SOL. Use the Solana faucet below.');
   const latest = await rpc.getLatestBlockhash();
   const tx = new Transaction({ feePayer: payer, blockhash: latest.blockhash, lastValidBlockHeight: latest.lastValidBlockHeight }).add(...instructions);
@@ -116,12 +119,16 @@ export async function createRoom() {
   const room = pda(Buffer.from('room'), nonce);
   if (!previous || !await readRoom(room.toBase58())) {
     localStorage.setItem(storageKey, nonce.toString('hex'));
-    const ix = await instruction('create', [signer(payer), writable(room), readonly(SystemProgram.programId)], nonce);
-    const provisions = await Promise.all([0, 1].map(slot => provisionInstruction(room, payer, slot)));
-    await send(base, payer, [ComputeBudgetProgram.setComputeUnitLimit({ units: 600000 }), ix, ...provisions]);
+    await send(base, payer, await createInstructions(room, payer, nonce));
   }
   localStorage.removeItem(storageKey);
   return room.toBase58();
+}
+
+export async function createInstructions(room, payer, nonce) {
+  const ix = await instruction('create', [signer(payer), writable(room), readonly(SystemProgram.programId)], nonce);
+  const provisions = await Promise.all([0, 1].map(slot => provisionInstruction(room, payer, slot)));
+  return [ComputeBudgetProgram.setComputeUnitLimit({ units: 600000 }), ix, ...provisions];
 }
 
 export function provisionInstruction(room, payer, slot) {
@@ -141,9 +148,11 @@ export function claimInstruction(id, payer, slot) {
 
 export async function settleRoom(id) {
   const payer = await connect();
-  const ix = await instruction('settle', [signer(payer), writable(id), readonly(MAGIC_PROGRAM_ID), writable(MAGIC_CONTEXT_ID)]);
-  return send(er, payer, [ix]);
+  return send(er, payer, [await settleInstruction(id, payer)]);
 }
+
+export const settleInstruction = (id, payer) =>
+  instruction('settle', [signer(payer), writable(id), readonly(MAGIC_PROGRAM_ID), writable(MAGIC_CONTEXT_ID)]);
 
 export async function claimEdition(id) {
   const payer = await connect();
@@ -161,6 +170,10 @@ export async function ownerBalance(owner, mint) {
 
 export async function startRoom(room) {
   const payer = await connect();
+  await send(base, payer, [await startInstruction(room, payer)]);
+}
+
+export async function startInstruction(room, payer) {
   const id = key(room.id);
   const accounts = [
     signer(payer),
@@ -169,7 +182,7 @@ export async function startRoom(room) {
     writable(delegationMetadataPdaFromDelegatedAccount(id)),
     writable(id), readonly(program), readonly(DELEGATION_PROGRAM_ID), readonly(SystemProgram.programId),
   ];
-  await send(base, payer, [await instruction('start', accounts, room.nonce)]);
+  return instruction('start', accounts, room.nonce);
 }
 
 export function observeRoom(id, rpc, handle, fail) {
@@ -209,19 +222,27 @@ export async function playAction(name, room, pose) {
   const payer = await connect();
   const seat = room.players.indexOf(payer.toBase58());
   if (seat < 0) throw new Error('Connect a wallet with a seat in this room.');
-  const data = Buffer.alloc(name === 'finalize' ? 0 : seat === 0 ? 8 : 6);
+  if ((await readRoom(room.id))?.canonical !== false) throw new Error('This room is not delegated. Refresh the lobby or results.');
+  return send(er, payer, [await playInstruction(name, room.id, payer, pose, room.revision[seat])]);
+}
+
+export function playInstruction(name, id, payer, pose, revision) {
+  const translate = name === 'translate';
+  const data = Buffer.alloc(name === 'finalize' ? 0 : translate ? 8 : 6);
   if (name !== 'finalize') {
-    if (seat === 0) {
+    if (translate) {
       data.writeInt16LE(pose.x, 0);
       data.writeInt16LE(pose.y, 2);
     } else data.writeUInt16LE(pose.angle, 0);
-    data.writeUInt32LE(room.revision[seat], data.length - 4);
+    data.writeUInt32LE(revision, data.length - 4);
   }
-  if ((await readRoom(room.id))?.canonical !== false) throw new Error('This room is not delegated. Refresh the lobby or results.');
-  return send(er, payer, [await instruction(name, [signer(payer), writable(room.id), readonly(MAGIC_PROGRAM_ID)], data)]);
+  return instruction(name, [signer(payer), writable(id), readonly(MAGIC_PROGRAM_ID)], data);
 }
+
+export const lobbyInstruction = (name, id, payer) =>
+  instruction(name, [signer(payer), writable(id)]);
 
 export async function lobbyAction(name, id) {
   const payer = await connect();
-  await send(base, payer, [await instruction(name, [signer(payer), writable(id)])]);
+  await send(base, payer, [await lobbyInstruction(name, id, payer)]);
 }
