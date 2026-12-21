@@ -7,8 +7,6 @@ import {
   delegateBufferPdaFromDelegatedAccountAndOwnerProgram,
 } from '@magicblock-labs/ephemeral-rollups-sdk';
 
-globalThis.Buffer ??= Buffer;
-
 const config = import.meta.env ?? globalThis.process?.env ?? {};
 export const program = config.VITE_PROGRAM_ID ? new PublicKey(config.VITE_PROGRAM_ID) : null;
 export const base = new Connection(config.VITE_BASE_RPC || 'https://api.devnet.solana.com', 'confirmed');
