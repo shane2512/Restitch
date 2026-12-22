@@ -1,57 +1,82 @@
 # Restitch
 
-Two players restore **Tideline**. Move controls translation, Rotate controls angle, and both must participate before the hold begins. After MagicBlock settles the completed room to Solana devnet, each seat can claim a different transferable edition.
+**Restore one artwork together.** Restitch is a two-player puzzle on Solana devnet. One player moves a fragment, the other rotates it, and both work together to align the seam. Once the restoration is complete and settled, each player can claim a distinct transferable edition.
+
+[Play Restitch](https://restitch-ten.vercel.app/) · [Watch the demo](https://youtu.be/q8DHdAIiMXk) · [View the program on devnet](https://explorer.solana.com/address/6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv?cluster=devnet)
+
+## How to play
+
+1. Open Restitch and choose one of 13 artworks.
+2. Connect a Solflare wallet on Solana devnet, create a room and share its link.
+3. Your partner opens the link on another device and joins with a different devnet wallet.
+4. Both players ready up and authorize a room-scoped move session.
+5. Move and rotate the fragment together. Both players must participate and keep the seam aligned for two seconds.
+6. Confirm the restoration, settle the result and claim your respective editions from the Results page.
+
+Each wallet needs devnet SOL for transaction fees and account rent. Session authorization funds a temporary signer with 0.005 devnet SOL. The session expires after 15 minutes. Use the Solflare in-app browser on mobile. If the wallet reports a network mismatch, stop and check the network before signing.
+
+Use [Practice](https://restitch-ten.vercel.app/practice) to try the controls and artwork selection without a wallet. Practice is local and does not award editions.
+
+## How it works
+
+- **Shared gameplay** — Room state and player moves run on a MagicBlock Ephemeral Rollup. Each seat is authorized to control its assigned axis.
+- **Sessions** — Solflare approves a room-scoped session on devnet. The temporary signer submits session actions during play. The program checks the room, seat, authority and expiration.
+- **Settlement** — A completed room is committed back to Solana devnet before claims are available.
+- **Editions** — Each room has two distinct, single-supply mints. Only the wallet registered to a seat can claim its edition. The Results page links to the mint and wallet so ownership can be checked.
+
+The [signing report](docs/restitch-signing-report.md) records the integration investigation and devnet evidence. A [completed room](https://explorer.solana.com/address/4gagREFC3UVv59AFp5mxeX2N3m7jjwQL623JeWykpBgV?cluster=devnet) has two verified claims. Testing a newly selected artwork through live settlement and both claims remains an important release check.
 
 ## Run locally
+
+Requirements include Node.js, npm, and Rust for program tests. Live play also needs a configured devnet program and funded devnet wallets.
 
 ```sh
 npm ci
 npm run dev
-npm test
-cargo test --locked --lib
-npx playwright install chromium
-npx playwright test
-npm run build
 ```
 
-On Windows with Microsoft Edge installed, set `PLAYWRIGHT_CHANNEL=msedge` to use it instead of downloading Chromium. The browser suite uses the default unconfigured devnet mode. It covers isolated desktop and mobile-viewport sessions, invite recovery, keyboard and tap controls, offline interaction after Practice loads, and fail-closed live routes. Playwright's viewport does not test mobile wallet signing.
+Open the local URL printed by Vite. Without a configured program, Practice remains available and live actions are disabled.
 
-Without `VITE_PROGRAM_ID`, Landing and Practice work and the live routes explain their deployment dependency. The application has no mock rooms, simulated settlement or simulated claims. Tideline is an original procedural artwork created for this workspace and may be reused with this project.
+### Configuration
 
-### Localhost metadata preview
-
-```sh
-VITE_SITE_URL=http://localhost:4173 npm run build -- --mode local-demo --outDir dist/local-demo
-VITE_SITE_URL=http://localhost:4173 npx vite preview --mode local-demo --outDir dist/local-demo --host localhost --port 4173 --strictPort
-```
-
-The preview serves `/edition.json` and `/tideline.jpg` on loopback. To use a deployed devnet program from the preview, set `VITE_PROGRAM_ID` when building. Set the permanent metadata URI only when a reachable HTTPS site has been approved.
-
-## Configure live devnet
-
-Copy `.env.example` to `.env`. The frontend variables are public.
+Copy `.env.example` to `.env.local` and set the values appropriate for your deployment. All `VITE_` values are included in the browser bundle and must be public.
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_PROGRAM_ID` | Confirmed Restitch devnet program address. Reserved address is `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`. |
-| `VITE_SESSION_PROGRAM_ID` | Opt-in: set to exactly `VITE_PROGRAM_ID` only after that devnet program has the session instructions. |
-| `VITE_BASE_RPC` | Browser-accessible Solana devnet RPC with WebSocket support. Default is the official endpoint. |
-| `VITE_ER_RPC` | Browser-accessible MagicBlock US devnet RPC and WebSocket. Its validator identity is pinned in the program. |
-| `VITE_SITE_URL` | Approved public HTTPS origin. The frontend build uses it to emit `edition.json`. |
-| `RESTITCH_METADATA_URI` | Compile-time Rust environment variable. Set it to the same public origin followed by `/edition.json` for immutable metadata with the room and edition encoded in the URI fragment. |
+| `VITE_PROGRAM_ID` | Restitch devnet program address. |
+| `VITE_SESSION_PROGRAM_ID` | Set to the program address when its session instructions are deployed. |
+| `VITE_ARTWORK_PROGRAM_ID` | Set to the program address when artwork selection is deployed. |
+| `VITE_BASE_RPC` | Solana devnet RPC endpoint. |
+| `VITE_ER_RPC` | MagicBlock devnet ER endpoint. The validator is pinned in the program. |
+| `VITE_SITE_URL` | Public HTTPS origin used to generate artwork metadata. |
 
-Solflare can connect for room setup. An opt-in session path supports movement, finalization and settlement after both lobby players authorize. Session keys stay in memory; a player can authorize a new session after a reload or expiry. The new recovery, finalization and settlement paths have not been verified with real Solflare wallets and the ER. Do not enable them on the existing deployed program until its session instructions are deployed and verified. Select Phantom or Solflare and use its desktop extension or open the exact invite in its mobile browser using the footer link. Enable Solana devnet in your wallet settings and fund each player's public address at the official faucet. The room creator funds account rent, both edition mints, custody accounts and metadata. Each player covers their own approvals and claim ATA rent where applicable. All funds and editions are devnet-only. Public RPC availability and wallet rendering require verification at release. [Phantom Solana integration](https://docs.phantom.com/solana/integrating-phantom) Â· [Solana faucet](https://faucet.solana.com/)
+The deployed devnet program is `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`. Do not place wallet keys, seed phrases or credentials in frontend configuration or source control.
 
-## Deployment review
+## Test and build
 
-Public deployment requires approval. No deploy or push is part of the build/test scripts.
+```sh
+npm test
+npm run build
+npx playwright install chromium
+npx playwright test
+cargo test --locked --lib
+```
 
-1. Confirm the public HTTPS origin, deploy approval and dedicated devnet fee-payer funding. Use [Agave 3.1.9](https://github.com/anza-xyz/agave/releases/tag/v3.1.9) with platform-tools v1.52. Build for SBF v0 with `cargo build-sbf --arch v0 -- --locked` after setting `RESTITCH_METADATA_URI`. On this Windows host, the downloaded tools can be used with `--skip-tools-install` from an x64 Developer Command Prompt after enabling the Windows SDK and the Desktop development with C++ workload. A Linux Agave environment can also build the ELF. [Microsoft Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)
-2. Verify the program keypair public address with `solana-keygen pubkey <program-keypair>`, check test SOL with `solana balance <fee-payer-public-key> --url devnet`, and confirm the compiled ELF path is `target/deploy/restitch.so`. The dedicated local Windows program keypair is stored outside the repo under `%LOCALAPPDATA%/Restitch/devnet-program.json`.
-3. After approval, deploy using `solana program deploy target/deploy/restitch.so --url devnet --keypair <devnet-fee-payer-keypair> --program-id <program-keypair>`. Verify using `solana program show 6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv --url devnet`. [Solana deploy guide](https://solana.com/developers/docs/programs/deploying)
-4. Set the public frontend variables and run `npm run build`. Upload `dist/` to the approved static HTTPS host. Configure SPA fallback to `/index.html` for `/practice` and `/room/*`. Serve existing assets and `edition.json` directly. Check both RPCs from the deployed origin. The host needs no backend credentials.
-5. Run the proof with the program ID and `RESTITCH_TEST_A`, `RESTITCH_TEST_B` and `RESTITCH_TEST_C` set to three funded disposable devnet keypair file paths outside the repository. Run `node scripts/devnet-proof.mjs --devnet-only`. Keep only its public addresses and signatures as evidence. Independently verify retry after an interrupted settlement request and after a claim confirmation timeout by reopening the room and checking canonical state.
-6. Run the human smoke test with two unfamiliar players on separate networks and an actual iOS or Android phone. Create and share the invite. Join using the phone's Phantom browser, ready both seats, start, align together and confirm the hold. Settle from Results, claim both editions and check the two mint and wallet links. Reopen each screen directly, refresh during settlement and after a claim, and record the program address, room, commit, claim transactions, mint addresses and ownership.
-7. Exercise the direct authorization cases from the proof script alongside browser rejection, insufficient test SOL, network interruption, wallet change and reconnect. Keep the release gate open until the funded script and public human smoke both pass and runtime dependency findings are reviewed.
+The browser suite includes isolated desktop and mobile viewport checks, along with configured room fixtures. Those fixtures do not replace testing with real wallets on separate devices. On Windows, `PLAYWRIGHT_CHANNEL=msedge` can select an installed Edge browser.
 
-See [build log](docs/build-log.md) for phase commits and R1â€“R7 evidence.
+## Project structure
+
+- `src/` — landing page, wallet integration, room, game, results and practice.
+- `program/` — Solana program, session authorization and edition logic.
+- `public/` — artwork and visual assets.
+- `browser/` and `tests/` — browser and JavaScript tests.
+- `scripts/` — devnet evidence and local-validator utilities.
+- `docs/` — requirements, build log and integration reports.
+
+The artworks and desk visuals were generated for this project. Keep the order of `src/artworks.json` stable because the program and frontend use the same artwork indices.
+
+## Network and deployment
+
+Restitch is a devnet project. Its editions and test SOL have no promised value. The program's metadata URI is set at build time with `RESTITCH_METADATA_URI`. The site build generates the corresponding edition JSON files from `VITE_SITE_URL`.
+
+Deployment requires a devnet upgrade authority, sufficient test SOL and an HTTPS host serving the artwork and metadata. Check the program, RPC endpoints and metadata origin before deploying. Configure the host to serve the app for `/practice` and `/room/*`. See the [build log](docs/build-log.md) and [session completion review](docs/session-completion-review.md) for test evidence and remaining release checks.
