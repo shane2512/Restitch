@@ -13,10 +13,10 @@ test('desktop and isolated mobile-view sessions preserve invite routes', async (
     const exampleAddress = '6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv';
     await page.getByLabel('Join by invite').fill(exampleAddress);
     await page.getByRole('button', { name: 'Open lobby' }).click();
-    await expect(page.getByRole('heading')).toHaveText('Room lobby');
+    await expect(page.getByRole('heading',{level:1})).toHaveText('Room lobby');
     await mobile.goto(page.url());
     await mobile.reload();
-    await expect(mobile.getByRole('heading')).toHaveText('Room lobby');
+    await expect(mobile.getByRole('heading',{level:1})).toHaveText('Room lobby');
     await expect(mobile.getByRole('link', { name: 'Open in Phantom' }))
       .toHaveAttribute('href', /phantom\.com\/ul\/browse\//);
   } finally { await second.close(); }
@@ -30,6 +30,7 @@ test('mobile Practice remains usable offline and restores its initial pose', asy
     await expect(page.getByRole('heading', { name: 'Practice' })).toBeVisible();
     await expect(page.locator('[data-pose]')).toHaveText(/6, -4.*330/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.evaluate(() => innerWidth)).toBe(390);
     await context.setOffline(true);
     for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');

@@ -1,0 +1,16 @@
+# Session completion: isolated devnet review
+
+Status: prepared locally; no deployment or public hosting has been performed for this candidate. The regular production program, website, and existing rooms must not be changed during this test.
+
+- Candidate program ID: `4DG8VWfDN1LEx7Es4A1rgyMA7Ufoz4kU2Zz4yrWY4fqX`.
+- Candidate ELF: `/mnt/restitch-buildfs/session-completion-proof/deploy/restitch.so`, 461424 bytes; SHA-256 `ab92725d7b12af4948c475f926be9d1d2aedc472f92de3700abf40b47ab50010`.
+- Intended edition metadata URI: `https://restitch-ten.vercel.app/edition.json`. The candidate ELF contains this public URI.
+- Build-only frontend: `/mnt/restitch-buildfs/session-completion-proof/web-final`, configured for the candidate program and session instructions. Host it only on a separate test site after deployment approval.
+- Existing disposable devnet deployer `EHULP3crxYAkpXH9YT7RDV3z9jZZnFLZzDmCyrLFkGmZ` held 3.860214825 devnet SOL at the read-only check. Reserve up to 2.5 devnet SOL for initial program deployment, temporary buffer, and fees; measured rent for ProgramData was 1.188612275 SOL and the buffer 1.188591675 SOL before fees. The buffer is temporary, but spending and return depend on the deployment outcome.
+- Each Solflare player should have at least 0.05 devnet SOL for room setup, session top-up, rent, and fees. A fresh session transfers 0.005 devnet SOL to its temporary signer plus account rent and fees; the room creator additionally funds room and edition setup.
+
+The existing session-key program is verified on base devnet and the US ER. The candidate adds room-scoped session finalization and settlement. The program checks the session token, signer, authority, room, seat, expiration, hold and completion status. Recovery makes a new wallet-approved session against a verified delegated room; it does not persist the previous private key. Existing sessions remain valid until expiry, and base-to-ER revocation freshness is not established.
+
+Checks completed: 11 JavaScript unit tests; 7 Rust unit tests; 10 signed local-validator checks using disposable synthetic accounts; 6 session-focused browser tests with mocked wallet/RPC behavior and a mobile viewport; 4 existing browser tests including offline mobile Practice; and both default and candidate frontend builds. Local validator fixtures do not emulate a successful MagicBlock commit/undelegate. Browser mocks do not verify real Solflare behavior. The candidate ELF has not been deployed.
+
+After explicit approval of a separate test deployment: confirm genesis and program absence, deploy only the candidate program on devnet with the disposable deployer, verify on-chain program bytes, deploy the source-only candidate to a separate HTTPS test site, and use a new test room. Both users authorize in Solflare, make moves, align and hold, finalize, settle, and each claim and verify a distinct edition. During a live room, reload one device and authorize a fresh session; verify the new token and scope on the same ER before moving. Stop on any wallet network warning. Verify wrong-role, third-wallet, premature completion, expiry, interrupted hold, retry, concurrent duplicate claim, two rooms, and separate-network mobile behavior. Do not push or upgrade the regular production site or program as part of this test.

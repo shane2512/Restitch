@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { Keypair } from '@solana/web3.js';
+process.env.VITE_PROGRAM_ID = '527WzSew41ubMfrxxpP8WdzVR6j7LJnjfHgMeF2M8vY';
+const { sessionInstructions, sessionMoveInstruction, SESSION_PROGRAM, PROOF_PROGRAM } = await import('../src/session-proof-chain.js');
+const disc = name => createHash('sha256').update('global:' + name).digest().subarray(0, 8);
+const pubkey = () => Keypair.generate().publicKey;
+test('base authorization includes the V2 token and scoped room instructions', async () => {
+  const room = pubkey(), authority = pubkey(), temporary = pubkey();
+  const { token, scope, instructions: [create, authorize] } = await sessionInstructions(room, authority, temporary, 1_800_000_000);
+  assert.ok(create.programId.equals(SESSION_PROGRAM));
+  assert.deepEqual(create.data.subarray(0, 8), disc('create_session_v2'));
+  assert.deepEqual([...create.data.subarray(8, 11)], [1, 1, 1]);
+  assert.equal(create.data.readBigInt64LE(11), 1_800_000_000n);
+  assert.equal(create.data[19], 1);
+  assert.equal(create.data.readBigUInt64LE(20), 5_000_000n);
+  assert.ok(create.keys[0].pubkey.equals(token));
+  assert.ok(create.keys[1].isSigner && create.keys[2].isSigner && create.keys[3].isSigner);
+  assert.ok(authorize.programId.equals(PROOF_PROGRAM));
+  assert.deepEqual(authorize.data, disc('authorize_move_session'));
+  assert.ok(authorize.keys[1].pubkey.equals(room));
+  assert.ok(authorize.keys[3].pubkey.equals(token));
+  assert.ok(authorize.keys[4].pubkey.equals(scope));
+});
+test('move instruction builder rejects non-move actions', async () => {
+  const keys = Array.from({length: 4}, pubkey);
+  await assert.rejects(sessionMoveInstruction('finalize', ...keys, {}, 0), /only move/);
+  const ix = await sessionMoveInstruction('translate', ...keys, {x: 2, y: -3}, 7);
+  assert.deepEqual(ix.data.subarray(0, 8), disc('session_translate'));
+  assert.equal(ix.data.readInt16LE(8), 2);
+  assert.equal(ix.data.readInt16LE(10), -3);
+  assert.equal(ix.data.readUInt32LE(12), 7);
+  assert.ok(ix.keys[0].isSigner && ix.keys[1].isWritable);
+});

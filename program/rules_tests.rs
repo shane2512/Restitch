@@ -56,3 +56,29 @@ fn claim_rules_are_per_seat_per_room() {
     assert!(first.check_claim(1, 1).is_ok());
     assert!(other.check_claim(0, 0).is_ok());
 }
+
+#[test]
+fn edition_artwork_survives_the_longest_room_encoding_and_legacy_claims() {
+    assert_eq!(ART_OFFSET, 120);
+    let uri = "https://example.org/edition.json";
+    let key = Pubkey::new_unique();
+    let mut bytes = [0; ART_OFFSET + 1];
+    let mut r = room();
+    r.hold_start = Some(12345);
+    for (index, title) in TITLES.iter().enumerate() {
+        bytes[ART_OFFSET] = index as u8;
+        r.try_serialize(&mut &mut bytes[..]).unwrap();
+        assert_eq!(bytes[ART_OFFSET], index as u8);
+        for number in 1..=2 {
+            let (name, url) = editions::edition_details(&bytes, uri, key, number).unwrap();
+            assert_eq!(name, format!("{title} #0{number}/02"));
+            assert!(name.len() <= 32);
+            let suffix = if index == 0 { String::new() } else { format!("-{index}") };
+            assert_eq!(url, format!("https://example.org/edition{suffix}.json#{key}/{number}"));
+        }
+    }
+    assert_eq!(editions::edition_details(&bytes[..ART_OFFSET], uri, key, 1).unwrap().0, "Tideline #01/02");
+    assert!(editions::edition_details(&bytes, "", key, 1).is_err());
+    bytes[ART_OFFSET] = 255;
+    assert!(editions::edition_details(&bytes, uri, key, 1).is_err());
+}

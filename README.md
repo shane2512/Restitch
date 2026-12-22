@@ -34,12 +34,13 @@ Copy `.env.example` to `.env`. The frontend variables are public.
 | Variable | Purpose |
 | --- | --- |
 | `VITE_PROGRAM_ID` | Confirmed Restitch devnet program address. Reserved address is `6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv`. |
+| `VITE_SESSION_PROGRAM_ID` | Opt-in: set to exactly `VITE_PROGRAM_ID` only after that devnet program has the session instructions. |
 | `VITE_BASE_RPC` | Browser-accessible Solana devnet RPC with WebSocket support. Default is the official endpoint. |
 | `VITE_ER_RPC` | Browser-accessible MagicBlock US devnet RPC and WebSocket. Its validator identity is pinned in the program. |
 | `VITE_SITE_URL` | Approved public HTTPS origin. The frontend build uses it to emit `edition.json`. |
 | `RESTITCH_METADATA_URI` | Compile-time Rust environment variable. Set it to the same public origin followed by `/edition.json` for immutable metadata with the room and edition encoded in the URI fragment. |
 
-Select Phantom or Solflare and use its desktop extension or open the exact invite in its mobile browser using the footer link. Enable Solana devnet in your wallet settings and fund each player's public address at the official faucet. The room creator funds account rent, both edition mints, custody accounts and metadata. Each player covers their own approvals and claim ATA rent where applicable. All funds and editions are devnet-only. Public RPC availability and wallet rendering require verification at release. [Phantom Solana integration](https://docs.phantom.com/solana/integrating-phantom) · [Solana faucet](https://faucet.solana.com/)
+Solflare can connect for room setup. An opt-in session path supports movement, finalization and settlement after both lobby players authorize. Session keys stay in memory; a player can authorize a new session after a reload or expiry. The new recovery, finalization and settlement paths have not been verified with real Solflare wallets and the ER. Do not enable them on the existing deployed program until its session instructions are deployed and verified. Select Phantom or Solflare and use its desktop extension or open the exact invite in its mobile browser using the footer link. Enable Solana devnet in your wallet settings and fund each player's public address at the official faucet. The room creator funds account rent, both edition mints, custody accounts and metadata. Each player covers their own approvals and claim ATA rent where applicable. All funds and editions are devnet-only. Public RPC availability and wallet rendering require verification at release. [Phantom Solana integration](https://docs.phantom.com/solana/integrating-phantom) Â· [Solana faucet](https://faucet.solana.com/)
 
 ## Deployment review
 
@@ -53,4 +54,4 @@ Public deployment requires approval. No deploy or push is part of the build/test
 6. Run the human smoke test with two unfamiliar players on separate networks and an actual iOS or Android phone. Create and share the invite. Join using the phone's Phantom browser, ready both seats, start, align together and confirm the hold. Settle from Results, claim both editions and check the two mint and wallet links. Reopen each screen directly, refresh during settlement and after a claim, and record the program address, room, commit, claim transactions, mint addresses and ownership.
 7. Exercise the direct authorization cases from the proof script alongside browser rejection, insufficient test SOL, network interruption, wallet change and reconnect. Keep the release gate open until the funded script and public human smoke both pass and runtime dependency findings are reviewed.
 
-See [build log](docs/build-log.md) for phase commits and R1–R7 evidence.
+See [build log](docs/build-log.md) for phase commits and R1â€“R7 evidence.

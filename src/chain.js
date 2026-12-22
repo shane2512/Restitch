@@ -1,16 +1,18 @@
 import { Buffer } from 'buffer';
 import { ComputeBudgetProgram, Connection, PublicKey, SendTransactionError, SYSVAR_RENT_PUBKEY, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import bs58 from 'bs58';
+import { artworks } from './artworks.js';
 
 // Protocol constants from MagicBlock's web3.js SDK 0.14.3, checked by the transaction tests.
 const DELEGATION_PROGRAM_ID = new PublicKey('DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh');
-const MAGIC_PROGRAM_ID = new PublicKey('Magic11111111111111111111111111111111111111');
-const MAGIC_CONTEXT_ID = new PublicKey('MagicContext1111111111111111111111111111111');
+export const MAGIC_PROGRAM_ID = new PublicKey('Magic11111111111111111111111111111111111111');
+export const MAGIC_CONTEXT_ID = new PublicKey('MagicContext1111111111111111111111111111111');
 const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
 
 const config = import.meta.env ?? globalThis.process?.env ?? {};
 export const program = config.VITE_PROGRAM_ID ? new PublicKey(config.VITE_PROGRAM_ID) : null;
+export const artworkEnabled = !!program && program.toBase58() === config.VITE_ARTWORK_PROGRAM_ID;
 export const base = new Connection(config.VITE_BASE_RPC || 'https://api.devnet.solana.com', 'confirmed');
 export const er = new Connection(config.VITE_ER_RPC || 'https://devnet-us.magicblock.app', 'confirmed');
 export const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
@@ -68,10 +70,13 @@ async function roomData(id, account) {
   };
   const nonce = d.subarray(8, 24);
   if (!pda(Buffer.from('room'), nonce).equals(key(id))) throw new Error('Invalid room address.');
+  // The optional artwork byte follows the maximum serialized Room, regardless of hold state.
+  const artwork = d[120] ?? 0;
+  if (!artworks[artwork]) throw new Error('Unknown room artwork. Update Restitch and reopen the invite.');
   const holding = d[98] === 1;
   const offset = holding ? 107 : 99;
   return {
-    id, nonce, players: [player(24), player(56)], ready: [!!d[88], !!d[89]],
+    id, nonce, artwork, players: [player(24), player(56)], ready: [!!d[88], !!d[89]],
     x: d.readInt16LE(90), y: d.readInt16LE(92), angle: d.readUInt16LE(94),
     moved: [!!d[96], !!d[97]], hold: holding ? Number(d.readBigInt64LE(99)) : null,
     stage: d[offset], revision: [d.readUInt32LE(offset + 1), d.readUInt32LE(offset + 5)],
@@ -101,6 +106,9 @@ async function reconcile(payer) {
 }
 
 export async function send(rpc, payer, instructions) {
+  if (rpc === er && walletProvider()?.isSolflare) {
+    throw new Error('Solflare gameplay signing is currently unavailable. Your room is saved; use a verified compatible wallet with the same seat address.');
+  }
   if (wallet() !== payer.toBase58()) throw new Error('Wallet changed. Reconnect with your room wallet.');
   await reconcile(payer);
   if (await base.getGenesisHash() !== DEVNET_GENESIS) throw new Error('Wrong network. Use Solana devnet.');
@@ -133,7 +141,8 @@ export async function send(rpc, payer, instructions) {
   return encoded;
 }
 
-export async function createRoom() {
+export async function createRoom(artwork = 0) {
+  if (artwork && !artworkEnabled) throw new Error('This program only awards Tideline. Choose Tideline or try Practice.');
   if (!program) throw new Error('Live play is awaiting its devnet deployment. You can try Practice now.');
   const payer = await connect();
   const storageKey = 'restitch-create:' + payer.toBase58();
@@ -142,14 +151,17 @@ export async function createRoom() {
   const room = pda(Buffer.from('room'), nonce);
   if (!previous || !await readRoom(room.toBase58())) {
     localStorage.setItem(storageKey, nonce.toString('hex'));
-    await send(base, payer, await createInstructions(room, payer, nonce));
+    await send(base, payer, await createInstructions(room, payer, nonce, artwork));
   }
   localStorage.removeItem(storageKey);
   return room.toBase58();
 }
 
-export async function createInstructions(room, payer, nonce) {
-  const ix = await instruction('create', [signer(payer), writable(room), readonly(SystemProgram.programId)], nonce);
+export async function createInstructions(room, payer, nonce, artwork = 0) {
+  if (!Number.isInteger(artwork) || !artworks[artwork]) throw new Error('Choose a valid artwork.');
+  const ix = await instruction(artwork ? 'create_artwork' : 'create',
+    [signer(payer), writable(room), readonly(SystemProgram.programId)],
+    artwork ? Buffer.concat([nonce, Buffer.from([artwork])]) : nonce);
   const provisions = await Promise.all([0, 1].map(slot => provisionInstruction(room, payer, slot)));
   return [ComputeBudgetProgram.setComputeUnitLimit({ units: 600000 }), ix, ...provisions];
 }

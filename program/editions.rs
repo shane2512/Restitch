@@ -50,6 +50,23 @@ pub struct Claim<'info> {
     pub system_program: Program<'info, System>,
 }
 
+pub(super) fn edition_details(data: &[u8], uri: &str, room: Pubkey, number: u8) -> Result<(String, String)> {
+    // Existing 120-byte accounts have only Tideline editions.
+    let artwork = data.get(ART_OFFSET).copied().unwrap_or(0);
+    let title = TITLES.get(usize::from(artwork)).ok_or(RestitchError::Bounds)?;
+    let metadata_uri = if artwork != 0 {
+        let origin = uri.strip_suffix("/edition.json").ok_or(RestitchError::Bounds)?;
+        require!(origin.starts_with("https://"), RestitchError::Bounds);
+        format!("{origin}/edition-{artwork}.json#{room}/{number}")
+    } else if uri.is_empty() {
+        String::new()
+    } else {
+        format!("{uri}#{room}/{number}")
+    };
+    require!(metadata_uri.len() <= 200, RestitchError::Bounds);
+    Ok((format!("{title} #0{number}/02"), metadata_uri))
+}
+
 pub fn provision(ctx: Context<Provision>, slot: u8) -> Result<()> {
     let a = ctx.accounts;
     require!(slot < 2, RestitchError::Bounds);
@@ -62,12 +79,7 @@ pub fn provision(ctx: Context<Provision>, slot: u8) -> Result<()> {
     let mint = a.mint.to_account_info();
     let number = slot + 1;
     let uri = option_env!("RESTITCH_METADATA_URI").unwrap_or("");
-    let metadata_uri = if uri.is_empty() {
-        String::new()
-    } else {
-        format!("{uri}#{}/{number}", a.room.key())
-    };
-    require!(metadata_uri.len() <= 200, RestitchError::Bounds);
+    let (name, metadata_uri) = edition_details(&room.try_borrow_data()?, uri, a.room.key(), number)?;
     metadata::create_metadata_accounts_v3(
         CpiContext::new_with_signer(
             a.metadata_program.key(),
@@ -83,7 +95,7 @@ pub fn provision(ctx: Context<Provision>, slot: u8) -> Result<()> {
             seeds,
         ),
         DataV2 {
-            name: format!("Tideline #0{number}/02"),
+            name,
             symbol: "STITCH".to_string(),
             uri: metadata_uri,
             seller_fee_basis_points: 0,

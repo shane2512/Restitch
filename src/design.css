@@ -22,7 +22,7 @@ h1, h2 { font-family: Georgia, serif; font-weight: 400; line-height: 1.04; margi
 h1 { font-size: clamp(2.6rem, 6.7vw, 6rem); letter-spacing: -.052em; }
 h2 { font-size: clamp(1.55rem, 3vw, 2.35rem); }
 p, li { line-height: 1.55; }
-.hero, .workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(2rem, 6vw, 5rem); align-items: start; }
+.workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(2rem, 6vw, 5rem); align-items: start; }
 figure { margin: 0; padding: .75rem; background: var(--paper); border: 1px solid var(--rule); }
 figure img { display: block; width: 100%; height: auto; }
 figcaption { font-family: Georgia, serif; padding: .85rem .25rem .15rem; }
@@ -40,7 +40,7 @@ input { min-width: 0; flex: 1; color: var(--ink); }
 .roles li { padding: .8rem; border: 1px solid var(--rule); background: var(--paper); overflow-wrap: anywhere; }
 [role=status] { min-height: 1.6em; }
 .board { --cut: polygon(50% 0, 52% 19%, 48% 34%, 55% 54%, 47% 78%, 50% 100%, 100% 100%, 100% 0); aspect-ratio: 5/4; position: relative; overflow: hidden; isolation: isolate; background: #354842; }
-.board > div { position: absolute; inset: 0; background: url(/tideline.jpg) center / 100% 100%; }
+.board > div { position: absolute; inset: 0; background: var(--art, url(/tideline.jpg)) center / 100% 100%; }
 .board .fixed { clip-path: polygon(0 0,50% 0,52% 19%,48% 34%,55% 54%,47% 78%,50% 100%,0 100%); }
 .board .guide-piece { clip-path: var(--cut); opacity: .27; }
 .board .fragment { clip-path: var(--cut); transform-origin: 65% 50%; }
@@ -49,7 +49,138 @@ progress { width: min(100%, 18rem); accent-color: var(--accent); }
 code { overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   header, main, footer { width: calc(100% - 2rem); }
-  .hero, .workbench, .guide ol { grid-template-columns: 1fr; gap: 1rem; }
-  .hero figure { grid-row: 1; }
+  header { flex-wrap: wrap; }
+  header label { min-width: 0; max-width: 100%; }
+  header select { max-width: 100%; }
+  .workbench, .guide ol { grid-template-columns: 1fr; gap: 1rem; }
+
   footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+}
+
+/* Shared desk and prints for rooms, Practice and the developer proof. */
+.studio-desk {display:none}
+body.studio {
+  --ink:#201811;--accent:#372515;--paper:#fffaf1;--rule:#cdbfae;
+  isolation:isolate;position:relative;min-height:100svh;color:var(--ink);font:400 16px/1.5 "Geist Variable",sans-serif;
+  background:radial-gradient(ellipse at top right,#e5ceb1,transparent 65%),linear-gradient(130deg,#e7e2d9,#e3d7c3 80%,#e6dccc)
+}
+.studio .studio-desk {
+  display:block;height:100%;z-index:-1;overflow:clip;
+  background:linear-gradient(42deg,transparent 40%,#fff4 51%,transparent 57%,#fff3 63%,transparent 69%);
+}
+.studio .studio-desk .journal {top:auto;bottom:-13vw;left:-30vw}
+.studio .studio-desk .coffee {top:auto;bottom:-7vw;right:-12vw}
+
+.studio :is(header,main,footer) {width:min(1110px,86%)}
+.studio header {padding:clamp(18px,2vw,38px) 0;border:0}
+.studio .wordmark {width:clamp(122px,14vw,215px);margin-right:auto;color:#130f0e}
+.studio header:has(+main .portfolio) :is(label,.pill:not(.live-link)) {display:none}
+.studio header:not(:has(+main .portfolio)) .live-link {display:none}
+.studio .pill {text-decoration:none;font-size:14px;padding:12px 22px;background:var(--paper);gap:8px}
+.studio header label,.wallet-state,.fine {font-size:13px;color:#674e39}
+.studio header select {font-size:14px;margin-left:6px;border-radius:40px;max-width:27vw}
+.studio main {min-height:72vh;padding:1.5vw 0 4vw}
+.studio h1 {margin-bottom:0;font:400 clamp(3rem,5.3vw,6.6rem)/1.1 Coiny,sans-serif;color:#120f0e;text-align:center;letter-spacing:-.05em}
+.studio h1+p {text-align:center;margin:6px auto 36px;color:#654934;font-weight:500}
+.studio h2 {font:800 clamp(25px,2.25vw,40px)/1.15 'Geist Variable',sans-serif;letter-spacing:-.04em}
+.studio p {overflow-wrap:anywhere}
+.studio p:empty {margin:0;min-height:0}
+.studio .workbench {grid-template-columns:1fr 1fr;gap:5%;align-items:start}
+.workbench>* {min-width:0}
+.print {
+  position:relative;border:0;border-radius:5px;padding:3.25% 3.25% 1.2%;background:#fffdf7;
+  box-shadow:0 1px 2px #44260630,0 12px 24px #684a3140;
+}
+.print figcaption {text-align:center;font:600 30px/1.2 Caveat,cursive;padding:.2em 0;color:#24354c}
+.print:before {
+  position:absolute;z-index:2;content:'';width:27%;height:8%;top:-4%;left:36%;rotate:-5deg;pointer-events:none;
+  background:repeating-linear-gradient(86deg,#f6e7c99c 0 1px,#fff3d9a3 2px 3px);box-shadow:0 1px 2px #57351521
+}
+.print img {object-fit:cover;aspect-ratio:5/4}
+.print:has(img),.portfolio .print {rotate:-2deg}
+#play .print {width:76%;margin-top:2em}
+.board .fragment {transition:transform .12s ease-out}
+.studio section {
+  position:relative;padding:clamp(22px,2.65vw,44px);border-radius:28px;background:#fffcf4f5;
+  box-shadow:inset 0 1px 2px #fff,0 15px 50px #53341c17;
+}
+.studio button,.studio .button {
+  text-decoration:none;font-weight:640;line-height:1.2;padding:.84em 1.17em;border:0;border-radius:50px;
+  box-shadow:inset 0 2px 3px #fff,inset 0 -1px 3px #9c836655,0 3px 8px #5e422829;
+  background:linear-gradient(#fffaf0,#ede3d1);color:#251b14;transition:transform .15s ease;
+}
+.studio :is(button,.button):not(:disabled):hover {transform:translateY(-2px)}
+.studio :is(button,.button):not(:disabled):active {transform:translateY(1px)}
+.studio .primary,.studio #connect,.studio #connect-result {
+  background:#1c140e;color:#fffdf7;box-shadow:0 5px 14px #82583040
+}
+.studio button+button {margin-block:4px}
+.studio .controls button {flex:auto;min-width:22%;margin:0;padding-inline:10px}
+.studio .actions {margin-bottom:0}
+.studio .roles {list-style:none;padding:0;gap:14px;margin:1.4em 0}
+.studio .roles li {
+  padding:1.1em;border-radius:3px;background:linear-gradient(176deg,#f4df84,#fff7bd);font-size:.87em;
+  color:#223049;border:0;box-shadow:1px 5px 10px #41251225;rotate:-2deg
+}
+.studio .roles li+li {background:linear-gradient(170deg,#9fcfff,#ddf2ff);rotate:2deg}
+.studio .roles strong {font:600 28px/1.4 Caveat,cursive}
+.invite-strip {display:flex;align-items:center;gap:.7em;background:#f2ede2;border-radius:15px;padding:8px 8px 8px 16px}
+.invite-strip code {font-size:13px}
+.invite-strip button {flex:none;font-size:14px}
+.studio :is(#status,[data-pose],#hold,#draft):not(:empty) {padding:.8em 1em;background:#f4eddf;border-radius:12px;font-size:.92em}
+.studio #draft:not(:empty) {background:#dfeeda}
+.studio progress {width:100%}
+.studio #help {font-size:14px;gap:1.3em;justify-content:center;padding:2em 0}
+.studio #help span {flex-basis:auto}
+.gallery {border:none;padding:0;margin:1.4em 0 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;min-width:0}
+.gallery legend {font-weight:700;letter-spacing:-.02em;padding:0 0 .7em}
+.gallery label {cursor:pointer;position:relative;border-radius:7px;background:#fff9}
+.gallery input {position:absolute;opacity:0;inset:0;margin:0;padding:0;min-height:0;width:100%;height:100%;cursor:pointer}
+.gallery img {display:block;width:100%;aspect-ratio:1.1;object-fit:cover;border-radius:inherit;box-shadow:0 2px 5px #56341f40}
+.gallery label:hover {translate:0 -2px}
+.gallery input:checked+img {outline:3px solid #211810;outline-offset:1px}
+.gallery input:focus-visible+img {outline:3px solid #bd4002}
+#play .gallery {margin:0 0 1.5em}
+.studio #proof {max-width:900px}
+#proof h1 {font-size:clamp(30px,4vw,62px);margin-bottom:36px}
+#proof :is(input,button) {margin:4px}
+#proof input {max-width:92%}
+#proof pre {overflow:auto}
+@media(prefers-reduced-motion:no-preference) {
+  .studio .workbench>*,#proof section {animation:unpack .54s cubic-bezier(.24,.64,.28,1) both}
+  .studio .workbench section {animation-delay:.09s}
+  @keyframes unpack {from {translate:0 14px;opacity:0} to {translate:0 0;opacity:1}}
+}
+@media(prefers-reduced-motion:reduce) {
+  .studio * {transition:none!important}
+}
+@media(max-width:900px) {
+  .studio :is(header,main,footer) {width:92%}
+  .studio .workbench {gap:4%}
+  .studio-desk .journal,.studio-desk .coffee {display:none}
+  .studio .roles {grid-template-columns:1fr}
+}
+@media(max-width:700px) {
+  .studio header {gap:8px;flex-wrap:nowrap;padding:16px 0}
+  .studio .wordmark {width:26vw}
+  .studio header label {font-size:0}
+  .studio header select,.studio .pill {font-size:12px;min-height:40px;padding:9px 11px}
+  .studio header select {max-width:29vw;margin:0}
+  .studio .pill b {display:none}
+  .studio h1 {font-size:clamp(29px,8vw,44px)}
+  .studio h1+p {margin:5px 0 24px;font-size:14px}
+  .studio .workbench {grid-template-columns:100%;gap:22px}
+  .studio .print {width:min(91%,360px);margin:auto}
+  .studio .portfolio {display:contents}
+  .portfolio .print {scroll-margin-top:24px}
+  .portfolio .gallery {order:2;margin-top:0}
+  .studio .workbench:has(.portfolio) section p:first-of-type {font-size:14px;margin:8px 0}
+  .studio .workbench:has(#game-controls) .fine {font-size:12px;margin-bottom:10px}
+  .studio .print figcaption {font-size:23px}
+  .studio section {border-radius:21px;padding:20px;font-size:15px}
+  .gallery {grid-template-columns:repeat(auto-fit,minmax(42px,1fr));gap:9px}
+  .studio .controls {gap:6px}
+  .studio .controls button {padding-inline:6px}
+  .studio #help {font-size:13px;margin-top:22px;gap:.9em}
+  .studio .roles {grid-template-columns:1fr 1fr;gap:9px}
 }

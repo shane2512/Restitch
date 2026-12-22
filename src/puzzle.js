@@ -22,7 +22,7 @@ export function step(pose, key) {
   }
 }
 
-export const board = `<figure><div class="board" aria-hidden="true">
+export const board = `<figure class="print"><div class="board" tabindex="0" role="img" aria-label="Artwork split along the center seam">
   <div class="fixed"></div><div class="guide-piece"></div><div class="seam"></div><div class="fragment"></div>
 </div><figcaption>Tideline</figcaption></figure>`;
 
@@ -38,10 +38,12 @@ export function paint(pose, root = document) {
 
 export function bindKeys(run, keys) {
   const mapping = { ArrowLeft: keys[0], ArrowRight: keys[1], ArrowUp: keys[2], ArrowDown: keys[3], '[': 'ccw', ']': 'cw' };
-  document.addEventListener('keydown', event => {
+  const handler = event => {
     const action = mapping[event.key];
-    if (!action || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, textarea, [contenteditable]')) return;
+    if (!action || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, textarea, select, [contenteditable]')) return;
     event.preventDefault();
     run(action);
-  });
+  };
+  document.addEventListener('keydown', handler);
+  return () => document.removeEventListener('keydown', handler);
 }

@@ -3,6 +3,8 @@ use ephemeral_rollups_sdk::anchor::{commit, delegate, ephemeral};
 use ephemeral_rollups_sdk::cpi::DelegateConfig;
 use ephemeral_rollups_sdk::ephem::MagicIntentBundleBuilder;
 mod editions;
+mod session;
+use session::*;
 #[cfg(test)]
 mod rules_tests;
 use editions::*;
@@ -17,6 +19,13 @@ pub mod restitch {
     use super::*;
 
     pub fn create(ctx: Context<Create>, nonce: [u8; 16]) -> Result<()> {
+        create_artwork(ctx, nonce, 0)
+    }
+
+    pub fn create_artwork(ctx: Context<Create>, nonce: [u8; 16], artwork: u8) -> Result<()> {
+        require!(usize::from(artwork) < TITLES.len(), RestitchError::Bounds);
+        // Keep the legacy Room layout, including its variable-length hold, intact.
+        ctx.accounts.room.to_account_info().try_borrow_mut_data()?[ART_OFFSET] = artwork;
         ctx.accounts.room.set_inner(Room {
             nonce,
             players: [ctx.accounts.payer.key(), Pubkey::default()],
@@ -94,6 +103,26 @@ pub mod restitch {
         )
     }
 
+    pub fn authorize_move_session(ctx: Context<AuthorizeMoveSession>) -> Result<()> {
+        session::authorize(ctx)
+    }
+
+    pub fn session_translate(ctx: Context<SessionPlay>, x: i16, y: i16, revision: u32) -> Result<()> {
+        session::apply(ctx, Move::Translate(x, y), revision, 0)
+    }
+
+    pub fn session_rotate(ctx: Context<SessionPlay>, angle: u16, revision: u32) -> Result<()> {
+        session::apply(ctx, Move::Rotate(angle), revision, 1)
+    }
+
+    pub fn session_finalize(ctx: Context<SessionPlay>) -> Result<()> {
+        session::finish(ctx)
+    }
+
+    pub fn session_settle(ctx: Context<SessionSettle>) -> Result<()> {
+        session::settle(ctx)
+    }
+
     pub fn finalize(ctx: Context<Play>) -> Result<()> {
         ctx.accounts
             .room
@@ -151,12 +180,15 @@ pub struct Play<'info> {
     pub magic_program: Program<'info, MagicProgram>,
 }
 
+const ART_OFFSET: usize = 8 + Room::INIT_SPACE;
+const TITLES: &[&str] = &include!("../src/artworks.json");
+
 #[derive(Accounts)]
 #[instruction(nonce: [u8; 16])]
 pub struct Create<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
-    #[account(init, payer = payer, space = 8 + Room::INIT_SPACE, seeds = [b"room", nonce.as_ref()], bump)]
+    #[account(init, payer = payer, space = ART_OFFSET + 1, seeds = [b"room", nonce.as_ref()], bump)]
     pub room: Account<'info, Room>,
     pub system_program: Program<'info, System>,
 }
@@ -290,4 +322,6 @@ pub enum RestitchError {
     Unsettled,
     #[msg("This seat has already claimed its edition.")]
     AlreadyClaimed,
+    #[msg("The move session is invalid or expired.")]
+    InvalidSession,
 }

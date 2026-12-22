@@ -44,3 +44,17 @@ test('start and claim put the room, mint and network guard in the program accoun
   assert.ok(claim.keys[7].pubkey.equals(ASSOCIATED_TOKEN_PROGRAM_ID));
   assert.ok((await settleInstruction(room, payer)).keys[2].pubkey.equals(MAGIC_PROGRAM_ID));
 });
+
+test('selected artwork changes only the create instruction and fits the wallet packet', async () => {
+  const payer = Keypair.generate().publicKey;
+  const nonce = Buffer.alloc(16, 71);
+  const room = pda(Buffer.from('room'), nonce);
+  const legacy = await createInstructions(room, payer, nonce);
+  const chosen = await createInstructions(room, payer, nonce, 12);
+  assert.deepEqual(chosen.slice(2), legacy.slice(2));
+  assert.deepEqual(chosen[1].data.subarray(8), Buffer.concat([nonce, Buffer.of(12)]));
+  assert.notDeepEqual(chosen[1].data.subarray(0,8), legacy[1].data.subarray(0,8));
+  const tx = new Transaction({ feePayer: payer, recentBlockhash: payer.toBase58() }).add(...chosen);
+  assert.ok(tx.serialize({ requireAllSignatures: false }).length <= 1232);
+  for (const id of [-1, 13, 1.5]) await assert.rejects(createInstructions(room, payer, nonce, id), /valid artwork/);
+});

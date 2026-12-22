@@ -113,3 +113,39 @@ The wallet selector supports Phantom and Solflare injected providers, retains th
 ### Game move preview
 
 The game now renders the selected player's unsent pose immediately while retaining the partner's latest accepted axis. The text identifies it as a preview and directs the player to send and sign. The accepted pose remains separately displayed. Four JavaScript tests, four existing browser tests and the production build passed.
+
+### Regular-game Solflare sessions: local checkpoint
+
+R1/R2: Lobby authorization and session-signed movement are integrated behind an exact-program opt-in; the separate two-player session proof succeeded, while real regular-game wallet integration remains untested. R3/R4: finalization and settlement remain blocked for Solflare; session scope remains move-only. R5: no new claim or ownership proof. R6: reload/session-loss recovery remains blocked. R7: default and session-enabled web builds pass; 9 JS, 5 Rust and the focused browser checks pass. No regular-site or program deployment. Details and proof signatures: `docs/restitch-signing-report.md`.
+
+### Session completion and recovery candidate
+
+R1/R2: Local integration and isolated two-role movement proof pass; refreshed-session recovery passes signed local-validator fixtures, with real Solflare recovery still open. R3/R4: Session finalization and settlement are implemented; hold, premature finalization and premature settlement pass local checks, while real ER settlement remains open. R5: Claims and ownership have not been exercised with this candidate. R6: Fresh wallet authorization after reload replaces key persistence; device recovery and ER propagation remain open. R7: 11 JavaScript, 7 Rust, 10 local-validator checks, 6 focused browser checks and 4 existing browser checks pass; default and isolated candidate builds pass. Production and the isolated candidate remain undeployed. See `docs/session-completion-review.md` and `docs/restitch-signing-report.md`.
+
+### Existing devnet release updated
+
+R1/R2: Existing devnet program upgraded and regular public landing/lobby smoke passed in isolated desktop and mobile-view contexts; ER recognizes the session instructions, but real regular-game wallet moves remain open. R3/R4: completion and settlement validated only by local tests and ER entrypoint simulation; real hold, finalization, settlement, and retry remain open. R5: production-site session-release claims and ownership remain open. R6: reauthorization after reload is implemented but unverified on a real device. R7: public site, metadata and artwork return successfully; separate-network wallet smoke is still required. Deployment signature and hashes are in `docs/restitch-signing-report.md`.
+
+2026-12-22: Production room 4gagREFC3UVv59AFp5mxeX2N3m7jjwQL623JeWykpBgV: base devnet RPC confirms settled aligned room, both moved, both claimed, and one of each distinct mint held by the respective player. Both Claim transactions finalized without error. See docs/restitch-signing-report.md for signatures and remaining release checks.
+
+### 2026-12-22 · Desk redesign and artwork selection · Local candidate
+
+The landing, lobby, game, results, practice and isolated session proof pages now share the desk design. The desk sprites, cloud texture and 12 additional prints are original OpenAI image generations for Restitch, exported locally as WebP. The recording supplied the layout and motion reference. Tideline and its existing metadata path are unchanged. Keep the order of `src/artworks.json` stable because both the SBF program and the web client use those indices.
+
+- **R1–R2, R6 pass locally.** `npx playwright test --workers=2` passed 14 tests across the default site and a configured build with simulated room RPCs. Two isolated clients saw Skywhale. The browser checks cover invitation navigation, session handling, controls and all 13 Practice prints. Manual browser screenshots at 320, 390, 768 and 1440 CSS pixels showed no page overflow.
+- **R3–R5 pass locally.** `cargo test --locked --offline --lib` passed 8 tests including legacy room decoding and both metadata names and URIs for every artwork. With `RESTITCH_METADATA_URI=https://restitch-ten.vercel.app/edition.json`, `cargo-build-sbf --skip-tools-install --tools-version v1.56 --arch v3 --sbf-out-dir /mnt/restitch-buildfs/artwork-check -- --locked --offline` produced `restitch.so` with SHA-256 `d449c58ccdaa4835c779e6543d89e2e0a10b6489a6765c23cbc6be4b0a0bc729`. The local validator passed 13 checks including creation of both Skywhale mints in the same transaction. Both had supply one, no mint authority and distinct Metaplex names and URIs. The check does not exercise live settlement or new claims.
+- **R7 pass locally.** `npm test` passed 12 tests. `VITE_SITE_URL=https://restitch-ten.vercel.app npm run build` passed. All 13 generated JSON files referenced the expected images present in the output.
+
+Reproduce the local validator checks from the checkout with the verified Agave tools on PATH and an empty output directory for the metadata dump.
+
+```sh
+out=/mnt/restitch-buildfs/artwork-check
+solana program dump -u https://api.devnet.solana.com metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s "$out/metadata.so"
+RESTITCH_TEST_VALIDATOR=/mnt/restitch-buildfs/agave-4.5/solana-release/bin/solana-test-validator RESTITCH_TEST_ELF="$out/restitch.so" RESTITCH_TEST_TMP="$out" RESTITCH_TEST_METADATA_ELF="$out/metadata.so" node scripts/session-local-validator.mjs
+```
+
+**Release open.** No push or deployment. After approval, publish and verify the art and JSON files at the agreed HTTPS origin, upgrade the devnet program, then enable `VITE_ARTWORK_PROGRAM_ID` for that exact program and rebuild the site. Until then new prints are available in Practice and the live creation path defaults to Tideline. Verify a new non-Tideline room on separate devices through Solflare, ER movement, settlement, both claims and mint ownership before closing the release gate.
+
+2026-12-22: Web deployment dpl_DJgAFRNNrmWEBiGrZBEWgB8FBNVq is live at https://restitch-ten.vercel.app with existing devnet program 6LeuwacNZGE3EKxWwKJ6dCCDX2TnaCVY3Z2ag2Wccqfv and Solflare session enabled. Public room route and Skywhale metadata returned HTTP 200. A 390px browser with a simulated Solflare provider connected successfully. No real wallet signature was performed. The artwork program upgrade remains pending because no default Solana signer was configured. Live room creation continues to use Tideline.
+
+2026-12-22: Artwork-enabled devnet program upgrade confirmed with signature 3RMshorBUZPRd1nHJaHhm35v97bWgppGpmG9uP8syHVcxZPYJvQyHnuw8QnX3TfZt7wq2TG7YdWDwouzAv6VrKvx. Production deployment dpl_8MwM3SJNG8RcSbBnNWdQPrQKbsJu enables artwork selection. Public mobile-viewport browser confirmed 13 artwork choices and selected Skywhale preview. Matching metadata is publicly accessible. A real non-Tideline two-player room, session moves, settlement, claims and ownership remain to be verified.
